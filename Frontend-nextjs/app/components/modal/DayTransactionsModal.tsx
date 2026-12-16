@@ -35,6 +35,9 @@ export default function DayTransactionsModal({
     const somma = (arr: Transaction[]) => arr.reduce((tot, t) => tot + toNum((t as any).amount), 0);
     const totalEntrate = somma(entrate);
     const totalSpese = somma(spese);
+    const orderedTransactions = [...transactions].sort(
+        (a, b) => Math.abs(toNum(b.amount)) - Math.abs(toNum(a.amount)),
+    );
 
     const isoDate = toDateInputValue(date);
     const label = date.toLocaleDateString("it-IT", {
@@ -92,8 +95,8 @@ export default function DayTransactionsModal({
 
                 {/* ===== Lista transazioni ===== */}
                 <ul className="w-full px-0 py-2 max-h-[44vh] overflow-y-auto flex flex-col items-center">
-                    {transactions.length > 0 ? (
-                        transactions.map((t, index) => {
+                    {orderedTransactions.length > 0 ? (
+                        orderedTransactions.map((t, index) => {
                             // Prendi icona e colore categoria (fallback icona generica)
                             const iconKey = t.category?.icon as keyof typeof CATEGORY_ICONS_MAP;
                             const IconComp = iconKey && CATEGORY_ICONS_MAP[iconKey];

@@ -10,12 +10,15 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTransactions } from "@/context/TransactionsContext";
+import { useCategories } from "@/context/CategoriesContext";
 import { useRicorrenze } from "@/context/RicorrenzeContext";
 import { isThisWeek, isThisMonth, isThisYear, localDateKey, anyToLocalKey } from "@/utils/date";
 import { buildRicorrenzeMap } from "@/utils/ricorrenzeCalendar";
 import DayTransactionsModal from "@/app/components/modal/DayTransactionsModal";
 import type { Transaction } from "@/types/models/transaction";
 import type { UpcomingEntry } from "@/lib/api/upcomingApi";
+import { CATEGORY_ICONS_MAP } from "@/utils/categoryOptions";
+import { FiTag } from "react-icons/fi";
 import { HOME_CARD, HOME_SERIF, HOME_TITLE } from "../homeStyles";
 
 const MONTHS_IT = [
@@ -27,17 +30,70 @@ const DAY_INITIALS = ["L", "M", "M", "G", "V", "S", "D"];
 
 const SWIPE_THRESHOLD = 40;
 
-// e = entrate, s = spese, up = pagamento in arrivo
-type Dot = { e: boolean; s: boolean; up: boolean };
+type MovementType = "entrata" | "spesa";
 
-function dotStyle({ e, s, up }: Dot): React.CSSProperties {
-  if (up)
-    return { background: "rgb(239 68 68)" };
-  if (e && s)
-    return { background: "linear-gradient(to right, hsl(var(--c-primary)) 50%, rgb(251 146 60) 50%)" };
-  if (e)
-    return { background: "hsl(var(--c-primary))" };
-  return { background: "rgb(251 146 60)" };
+type DayIndicator = {
+  key: string;
+  categoryId: number | null;
+  categoryName: string;
+  type: MovementType;
+  amount: number;
+  icon?: string | null;
+  color?: string | null;
+  upcomingExpense: boolean;
+};
+
+function DayIndicators({ items, limit }: { items: DayIndicator[]; limit: number }) {
+  if (items.length === 0) return <span className="h-3.5" aria-hidden="true" />;
+
+  const visible = items.slice(0, limit);
+  const income = items.find((item) => item.type === "entrata");
+  const expense = items.find((item) => item.type === "spesa");
+  if (income && expense && visible.length > 1) {
+    if (!visible.some((item) => item.type === "entrata")) visible[visible.length - 1] = income;
+    if (!visible.some((item) => item.type === "spesa")) visible[visible.length - 1] = expense;
+    visible.sort((a, b) => b.amount - a.amount || a.key.localeCompare(b.key));
+  }
+  const remaining = items.length - visible.length;
+
+  return (
+    <span
+      className="flex h-3.5 items-center justify-center whitespace-nowrap"
+      role="img"
+      aria-label={items
+        .map((item) => `${item.categoryName}, ${item.type}`)
+        .join("; ")}
+    >
+      <span className="flex shrink-0 items-center -space-x-1.5">
+        {visible.map((item, index) => {
+          const Icon = item.icon
+            ? CATEGORY_ICONS_MAP[item.icon as keyof typeof CATEGORY_ICONS_MAP]
+            : undefined;
+          const typeBorder = item.type === "entrata" ? "border-primary/50" : "border-red-500/50";
+          const iconColor = item.color || "#9ca3af";
+
+          return (
+            <span
+              key={item.key}
+              className={`relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border bg-[hsl(var(--c-bg))] ${typeBorder}`}
+              style={{ zIndex: index + 1 }}
+              title={`${item.categoryName} · ${item.type}${item.upcomingExpense ? " · in arrivo" : ""}`}
+            >
+              {Icon ? (
+                <Icon size={10} color={iconColor} />
+              ) : (
+                <FiTag size={10} color={iconColor} />
+              )}
+              {item.upcomingExpense && (
+                <span className="absolute -right-0.5 -top-0.5 h-1 w-1 rounded-full bg-red-500" />
+              )}
+            </span>
+          );
+        })}
+      </span>
+      {remaining > 0 && <span className="ml-0.5 shrink-0 font-mono text-[8px] leading-none">+{remaining}</span>}
+    </span>
+  );
 }
 
 export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[] }) {
@@ -47,6 +103,7 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
   const todayKey = localDateKey(today);
 
   const { transactions, loading } = useTransactions();
+  const { categories } = useCategories();
   const { ricorrenze } = useRicorrenze();
   const [expanded, setExpanded] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -84,27 +141,76 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
     return buildRicorrenzeMap(ricorrenze, from, to);
   }, [ricorrenze, year, month, mondayDate]);
 
-  // ── Pallini per giorno (chiave YYYY-MM-DD locale, come la modale) ──
-  const dotMap = useMemo(() => {
-    const map = new Map<string, Dot>();
-    const get = (key: string) => map.get(key) ?? { e: false, s: false, up: false };
-    for (const [key, txs] of txByDate) {
-      const entry = get(key);
-      for (const t of txs) {
-        if (t.type === "entrata") entry.e = true;
-        else entry.s = true;
+  // ── Icone categoria per giorno, deduplicate per categoria e tipo ──
+  const indicatorsByDate = useMemo(() => {
+    const grouped = new Map<string, Map<string, DayIndicator>>();
+    const add = (dateKey: string, indicator: Omit<DayIndicator, "key">) => {
+      let day = grouped.get(dateKey);
+      if (!day) {
+        day = new Map<string, DayIndicator>();
+        grouped.set(dateKey, day);
       }
-      map.set(key, entry);
+
+      const categoryKey = indicator.categoryId !== null
+        ? `id:${indicator.categoryId}`
+        : `name:${indicator.categoryName.trim().toLowerCase()}`;
+      const key = `${categoryKey}:${indicator.type}`;
+      const existing = day.get(key);
+      if (existing) {
+        existing.upcomingExpense ||= indicator.upcomingExpense;
+        existing.amount += indicator.amount;
+      } else {
+        day.set(key, { ...indicator, key });
+      }
+    };
+
+    for (const [key, txs] of txByDate) {
+      for (const t of txs) {
+        const category = t.category ?? categories.find((candidate) => candidate.id === t.category_id);
+        const categoryName = category?.name ?? "Senza categoria";
+        add(key, {
+          categoryId: category?.id ?? null,
+          categoryName,
+          type: t.type,
+          amount: Math.abs(t.amount),
+          icon: category?.icon,
+          color: category?.color,
+          upcomingExpense: false,
+        });
+      }
     }
+
     for (const u of upcoming) {
       const key = anyToLocalKey(u.date);
-      const entry = get(key);
-      if (u.type === "spesa") entry.up = true;
-      else entry.e = true;
-      map.set(key, entry);
+      const matchingTransactionCategory = (txByDate.get(key) ?? [])
+        .map((t) => t.category ?? categories.find((candidate) => candidate.id === t.category_id))
+        .find((category) => category?.name === u.category_name && category.type === u.type);
+      const category = categories.find(
+        (candidate) => candidate.name === u.category_name && candidate.type === u.type,
+      ) ?? matchingTransactionCategory;
+
+      add(key, {
+        categoryId: category?.id ?? null,
+        categoryName: category?.name ?? u.category_name ?? "Senza categoria",
+        type: u.type,
+        amount: Math.abs(u.amount),
+        icon: category?.icon,
+        color: category?.color,
+        upcomingExpense: u.type === "spesa",
+      });
     }
-    return map;
-  }, [txByDate, upcoming]);
+
+    return new Map(
+      Array.from(grouped, ([dateKey, items]) => [
+        dateKey,
+        Array.from(items.values()).sort((a, b) =>
+          b.amount - a.amount ||
+          a.categoryName.localeCompare(b.categoryName, "it") ||
+          a.key.localeCompare(b.key),
+        ),
+      ]),
+    );
+  }, [txByDate, upcoming, categories]);
 
   // ── Statistiche transazioni (stessa logica di TransazioniCard) ──
   const stats = useMemo(() => [
@@ -135,6 +241,21 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
   return (
     <>
       <div className={`${HOME_CARD} flex flex-col gap-2`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {/* Statistiche transazioni: una riga, 4 voci distribuite, contatore "tech" + etichetta accanto */}
+        <Link href="/transazioni" className="flex items-baseline justify-between whitespace-nowrap">
+          {stats.map(({ label, value }) => (
+            <div key={label} className="flex items-baseline gap-1">
+              <b
+                className="font-mono text-lg font-bold leading-tight text-primary"
+                style={{ textShadow: "0 0 8px #3ddc97" }}
+              >
+                {loading ? "—" : value}
+              </b>
+              <span className="font-mono text-[9px] text-gray-400">{label}</span>
+            </div>
+          ))}
+        </Link>
+
         {/* Header */}
         <div className="flex items-center justify-between">
           <span className={HOME_TITLE}>
@@ -162,7 +283,6 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
                 {week.map((d, i) => {
                   const key = localDateKey(d);
                   const isToday = key === todayKey;
-                  const dot = dotMap.get(key);
                   return (
                     <button
                       type="button"
@@ -180,7 +300,7 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
                         {DAY_INITIALS[i]}
                       </span>
                       <span className={`${HOME_SERIF} text-[13px] font-bold leading-tight`}>{d.getDate()}</span>
-                      <span className="w-1 h-1 mt-0.5 rounded-full" style={dot ? dotStyle(dot) : undefined} />
+                      <DayIndicators items={indicatorsByDate.get(key) ?? []} limit={3} />
                     </button>
                   );
                 })}
@@ -204,7 +324,6 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
                 {cells.map((day, i) => {
                   if (!day) return <div key={i} />;
                   const key = localDateKey(day);
-                  const dot = dotMap.get(key);
                   return (
                     <button
                       type="button"
@@ -223,11 +342,7 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
                       >
                         {day.getDate()}
                       </span>
-                      {dot ? (
-                        <span className="w-1 h-1 rounded-full" style={dotStyle(dot)} />
-                      ) : (
-                        <span className="w-1 h-1" />
-                      )}
+                      <DayIndicators items={indicatorsByDate.get(key) ?? []} limit={3} />
                     </button>
                   );
                 })}
@@ -235,21 +350,6 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
             </div>
           </div>
         </div>
-
-        {/* Statistiche transazioni: una riga, 4 voci distribuite, contatore "tech" + etichetta accanto */}
-        <Link href="/transazioni" className="flex items-baseline justify-between whitespace-nowrap">
-          {stats.map(({ label, value }) => (
-            <div key={label} className="flex items-baseline gap-1">
-              <b
-                className="font-mono text-lg font-bold leading-tight text-primary"
-                style={{ textShadow: "0 0 8px #3ddc97" }}
-              >
-                {loading ? "—" : value}
-              </b>
-              <span className="font-mono text-[9px] text-gray-400">{label}</span>
-            </div>
-          ))}
-        </Link>
       </div>
 
       {/* Modale giorno (condivisa con Panoramica) — fuori dalla card: lo swipe nella modale non tocca il calendario */}
@@ -265,15 +365,6 @@ export default function PanoramicaCard({ upcoming }: { upcoming: UpcomingEntry[]
 }
 
 // ----------------------------------------------------------------------
-// Descrizione file:
-// Calendario compatto della Home mobile. Mostra la settimana corrente da
-// lunedì (oggi evidenziato) con un pallino per giorno: arancio = spese,
-// verde = entrate, rosso = spesa in arrivo (da /upcoming, passato da
-// HomePage). "MESE ▾" o swipe giù espandono il calendario mensile con
-// animazione grid-template-rows 0fr→1fr (200ms). Tap su un giorno apre
-// DayTransactionsModal (condivisa con Panoramica): transazioni e
-// ricorrenze previste calcolate con le stesse chiavi giorno locali
-// (anyToLocalKey / buildRicorrenzeMap). Sotto, conteggi transazioni su
-// una riga (contatore mono verde con glow + etichetta accanto), stessa
-// logica di TransazioniCard; tap → /transazioni.
+// Descrizione: calendario compatto della Home con indicatori categoria per
+// settimana e mese; tap sul giorno apre la modale condivisa.
 // ----------------------------------------------------------------------
