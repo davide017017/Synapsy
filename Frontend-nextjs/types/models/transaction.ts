@@ -14,6 +14,7 @@ export type Transaction = {
     description: string;
     amount: number;
     date: string;
+    is_recurring?: boolean;
     category_id?: number; // Solo se necessario (legacy/db)
     notes?: string | null;
     category?: Category; // Oggetto categoria completo, con color e icon

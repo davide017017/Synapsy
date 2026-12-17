@@ -17,6 +17,7 @@ import { localDateKey, anyToLocalKey } from "@/utils/date";
 import { motion, AnimatePresence } from "framer-motion";
 import WeekRow from "./calendar/WeekRow";
 import YearDropdown from "./calendar/YearDropdown";
+import { useCategories } from "@/context/CategoriesContext";
 
 // ────────────────────────────────────────────────────────────────
 // Costanti UI
@@ -48,6 +49,8 @@ export default function CalendarGrid({
     onMonthChange,
     ricorrenze = [],
 }: CalendarGridProps) {
+    const { categories } = useCategories();
+
     // ── mount flag (no early return: usiamo skeleton in-place)
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
@@ -97,16 +100,21 @@ export default function CalendarGrid({
     // ──────────────────────────────────────────────────────────────
     // Mappa data -> transazioni (chiave locale)
     // ──────────────────────────────────────────────────────────────
+    const categoriesById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
     const txByDate = useMemo(() => {
         const map = new Map<string, Transaction[]>();
         for (const tx of transactions) {
             const k = anyToLocalKey(tx.date as any);
             const arr = map.get(k);
-            if (arr) arr.push(tx);
-            else map.set(k, [tx]);
+            const category =
+                tx.category ??
+                (tx.category_id !== undefined ? categoriesById.get(tx.category_id) : undefined);
+            const enrichedTx = category ? { ...tx, category } : tx;
+            if (arr) arr.push(enrichedTx);
+            else map.set(k, [enrichedTx]);
         }
         return map;
-    }, [transactions]);
+    }, [transactions, categoriesById]);
 
     const getTxForDate = useCallback((d: Date) => txByDate.get(localDateKey(d)) ?? [], [txByDate]);
 
@@ -173,7 +181,7 @@ export default function CalendarGrid({
             {/* ── Header calendario ─────────────────────────────────── */}
 
             {/* ── Griglia calendario ────────────────────────────────── */}
-            <div className="relative h-[540px] overflow-hidden">
+            <div className="relative min-h-[540px]">
                 {showSkeleton ? (
                     <div className="h-[370px] animate-pulse rounded-lg bg-white/5" />
                 ) : (
@@ -186,7 +194,7 @@ export default function CalendarGrid({
                             animate="center"
                             exit="exit"
                             transition={{ duration: 0.18 }}
-                            className={`grid gap-1 ${isLg ? "grid-cols-[auto_repeat(7,_1fr)]" : "grid-cols-1"}`}
+                            className={`grid auto-rows-fr gap-1 ${isLg ? "grid-cols-[auto_repeat(7,_1fr)]" : "grid-cols-1"}`}
                         >
                             {isLg
                                 ? weeks!.map((week) => {
@@ -205,7 +213,7 @@ export default function CalendarGrid({
                                 : weeks!.map((week) => (
                                       <div key={week.weekNumber} className="relative">
                                           {/* Week number overlay (non altera la griglia) */}
-                                          <div className="absolute -left-6 top-1/2 -translate-y-1/2 text-[10px] font-semibold opacity-60 select-none">
+                                          <div className="absolute -left-3 top-1/2 w-3 -translate-y-1/2 text-right text-[9px] font-semibold opacity-60 select-none">
                                               {week.weekNumber}
                                           </div>
 
@@ -296,3 +304,5 @@ export default function CalendarGrid({
         </div>
     );
 }
+
+/* Descrizione: calendario mensile di Panoramica con celle e righe uniformi, senza tagliare le settimane. */

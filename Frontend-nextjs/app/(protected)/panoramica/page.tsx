@@ -41,12 +41,12 @@ export default function PanoramicaPage() {
             <div
                 className="
                     relative
-                    rounded-2xl
+                    rounded-lg
                     border border-primary/20
                     bg-black/55
                     backdrop-blur-xl
-                    p-3 md:p-5
-                    shadow-[0_18px_55px_rgba(0,0,0,0.28)]
+                    px-2 py-1 md:p-2
+                    shadow-[0_6px_18px_rgba(0,0,0,0.2)]
                     overflow-hidden
                     animate-fade-in
                 "
@@ -55,7 +55,7 @@ export default function PanoramicaPage() {
                 {/* -------- Icona sfumata di sfondo -------- */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <svg
-                        className="w-[140px] h-[140px] md:w-[180px] md:h-[180px] text-[hsl(var(--c-secondary))] opacity-5"
+                        className="w-[64px] h-[64px] md:w-[80px] md:h-[80px] text-[hsl(var(--c-secondary))] opacity-5"
                         style={{ filter: "blur(2px)" }}
                         viewBox="0 0 24 24"
                         fill="none"
@@ -70,7 +70,7 @@ export default function PanoramicaPage() {
                             className="
                               flex items-center gap-2
                               font-mono
-                              text-lg md:text-2xl
+                              text-base md:text-xl
                               font-extrabold
                               uppercase
                               tracking-[0.14em]
@@ -79,7 +79,7 @@ export default function PanoramicaPage() {
                           "
                         >
                             {" "}
-                            <span className="inline-block w-5 h-5 md:w-6 md:h-6 text-primary">
+                            <span className="inline-block w-4 h-4 md:w-5 md:h-5 text-primary">
                                 {" "}
                                 <svg
                                     viewBox="0 0 24 24"

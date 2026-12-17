@@ -76,7 +76,7 @@ function DayIndicators({ items, limit }: { items: DayIndicator[]; limit: number 
             <span
               key={item.key}
               className={`relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border bg-[hsl(var(--c-bg))] ${typeBorder}`}
-              style={{ zIndex: index + 1 }}
+              style={{ zIndex: visible.length - index }}
               title={`${item.categoryName} · ${item.type}${item.upcomingExpense ? " · in arrivo" : ""}`}
             >
               {Icon ? (

@@ -15,11 +15,11 @@ export default function ProtectedServerLayout({ children }: { children: React.Re
     return (
         <SidebarProvider>
             <CategoriesProvider>
-                <TransactionsProvider>
-                    <RicorrenzeProvider>
+                <RicorrenzeProvider>
+                    <TransactionsProvider>
                         <ProtectedLayoutClient>{children}</ProtectedLayoutClient>
-                    </RicorrenzeProvider>
-                </TransactionsProvider>
+                    </TransactionsProvider>
+                </RicorrenzeProvider>
             </CategoriesProvider>
         </SidebarProvider>
     );

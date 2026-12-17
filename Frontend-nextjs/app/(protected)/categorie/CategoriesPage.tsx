@@ -16,12 +16,12 @@ export default function CategoriesPage() {
             <div
                 className="
         relative
-        rounded-2xl
+        rounded-lg
         border border-primary/20
         bg-black/55
         backdrop-blur-xl
-        p-3 md:p-5
-        shadow-[0_18px_55px_rgba(0,0,0,0.28)]
+        px-2 py-1 md:p-2
+        shadow-[0_6px_18px_rgba(0,0,0,0.2)]
         overflow-hidden
         animate-fade-in
     "
@@ -30,8 +30,8 @@ export default function CategoriesPage() {
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <LayoutGrid
                         className="
-                w-[140px] h-[140px]
-                md:w-[180px] md:h-[180px]
+                w-[64px] h-[64px]
+                md:w-[80px] md:h-[80px]
                 text-[hsl(var(--c-secondary))]
                 opacity-5
             "
@@ -46,7 +46,7 @@ export default function CategoriesPage() {
                             className="
                     flex items-center gap-2
                     font-mono
-                    text-lg md:text-2xl
+                    text-base md:text-xl
                     font-extrabold
                     uppercase
                     tracking-[0.14em]
@@ -54,7 +54,7 @@ export default function CategoriesPage() {
                     drop-shadow-[0_0_14px_hsl(var(--c-primary)/0.35)]
                 "
                         >
-                            <LayoutGrid className="w-5 h-5 md:w-6 md:h-6 text-primary" />
+                            <LayoutGrid className="w-4 h-4 md:w-5 md:h-5 text-primary" />
                             <span>Categorie</span>
                         </h1>
 

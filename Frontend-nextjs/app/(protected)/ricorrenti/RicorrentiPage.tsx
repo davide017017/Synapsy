@@ -86,17 +86,19 @@ export default function RicorrentiPage() {
     return (
         <div className="mx-auto max-w-3xl space-y-2 font-mono">
             {/* ───────── Header ───────── */}
-            <div className="relative flex items-center justify-between overflow-hidden rounded-xl border border-primary/20 bg-black/55 px-3 py-1.5 backdrop-blur-xl animate-fade-in">
+            <div className="relative overflow-hidden rounded-lg border border-primary/20 bg-black/55 px-2 py-1 backdrop-blur-xl shadow-[0_6px_18px_rgba(0,0,0,0.2)] animate-fade-in md:p-2">
                 <Repeat
-                    className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 text-[hsl(var(--c-secondary))] opacity-5"
+                    className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 text-[hsl(var(--c-secondary))] opacity-5 md:h-20 md:w-20"
                     style={{ filter: "blur(2px)" }}
                 />
-                <h1 className="relative flex items-center gap-2 text-lg font-extrabold uppercase tracking-[0.14em] text-primary drop-shadow-[0_0_14px_hsl(var(--c-primary)/0.35)]">
-                    <Repeat className="h-5 w-5" />
-                    <span>Ricorrenti</span>
-                </h1>
-                <div className="relative">
-                    <NewRicorrenzaButton />
+                <div className="relative z-10 flex items-center justify-between md:flex-col md:justify-center md:gap-2">
+                    <h1 className="relative flex items-center gap-2 text-base font-extrabold uppercase tracking-[0.14em] text-primary drop-shadow-[0_0_14px_hsl(var(--c-primary)/0.35)] md:text-xl">
+                        <Repeat className="h-4 w-4 md:h-5 md:w-5" />
+                        <span>Ricorrenti</span>
+                    </h1>
+                    <div className="relative md:mt-2">
+                        <NewRicorrenzaButton />
+                    </div>
                 </div>
             </div>
 

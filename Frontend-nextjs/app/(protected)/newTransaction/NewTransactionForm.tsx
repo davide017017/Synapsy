@@ -10,13 +10,17 @@ import { TransactionBase } from "@/types";
 import type { NewTransactionFormProps } from "@/types";
 import { useCategories } from "@/context/CategoriesContext";
 import { useTransactions } from "@/context/TransactionsContext";
+import { useRicorrenze } from "@/context/RicorrenzeContext";
 import { Input } from "@/app/components/ui/Input";
 import { Textarea } from "@/app/components/ui/Textarea";
 import type { IconType } from "react-icons";
 import { getIconComponent } from "@/utils/categoryOptions";
 import { toDateInputValue } from "@/utils/date";
-import { FiRotateCcw } from "react-icons/fi";
+import { eur } from "@/utils/formatCurrency";
+import { FiClock, FiRotateCcw } from "react-icons/fi";
 import { AmountStepButton } from "@/app/components/ui/AmountStepButton";
+
+const QUICK_TRANSACTION_LOOKBACK_DAYS = 60;
 
 // ────────────────────────────────────────────────
 // Helper per classi dinamiche (accetta falsy)
@@ -44,6 +48,17 @@ function withAlpha(hex: string | undefined, alphaHex: string) {
     if (!hex) return undefined;
     if (!hex.startsWith("#") || hex.length !== 7) return hex; // se non è #RRGGBB, lascio com'è
     return hex + alphaHex;
+}
+
+function isRecurringGeneratedTransaction(transaction: { is_recurring?: boolean; notes?: string | null }) {
+    return (
+        transaction.is_recurring === true ||
+        (transaction.notes?.startsWith("Generata da regola ricorrente ID:") ?? false)
+    );
+}
+
+function normalizeRecurringDescription(description: string) {
+    return description.trim().replace(/\s+\(\d+\)$/, "").toLocaleLowerCase("it-IT");
 }
 
 // ────────────────────────────────────────────────
@@ -156,6 +171,7 @@ export default function NewTransactionForm({
     // ────────────────────────────────────────────────
     const { categories, loading: loadingCategories } = useCategories();
     const { transactions } = useTransactions();
+    const { ricorrenze } = useRicorrenze();
 
     // ────────────────────────────────────────────────
     // Picker categoria (stato gestito dal parent)
@@ -279,21 +295,109 @@ export default function NewTransactionForm({
         return counts;
     }, [transactions]);
 
-    // ────────────────────────────────────────────────
-    // Top 5 descrizioni più frequenti per tipo corrente
-    // ────────────────────────────────────────────────
+    // Top 5 descrizioni più usate per il tipo corrente
     const topDescriptions = useMemo(() => {
         const counts: Record<string, number> = {};
         for (const tx of transactions) {
-            if (tx.type !== formData.type) continue;
-            const desc = tx.description?.trim();
-            if (desc) counts[desc] = (counts[desc] ?? 0) + 1;
+            if (tx.type !== formData.type || isRecurringGeneratedTransaction(tx)) continue;
+            const description = tx.description?.trim();
+            if (description) counts[description] = (counts[description] ?? 0) + 1;
         }
         return Object.entries(counts)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 5)
             .map(([label, count]) => ({ label, count }));
     }, [transactions, formData.type]);
+
+    const recurringShortcutKeys = useMemo(
+        () =>
+            new Set(
+                ricorrenze.map(
+                    (ricorrenza) =>
+                        `${ricorrenza.type}:${ricorrenza.category_id}:${normalizeRecurringDescription(ricorrenza.nome)}:${Math.round(
+                            Math.abs(Number(ricorrenza.importo)) * 100,
+                        )}`,
+                ),
+            ),
+        [ricorrenze],
+    );
+
+    // ────────────────────────────────────────────────
+    // Top 5 combinazioni degli ultimi 60 giorni, escluse le ricorrenze
+    // ────────────────────────────────────────────────
+    const topQuickTransactions = useMemo(() => {
+        const oldestIncludedDate = new Date();
+        oldestIncludedDate.setDate(oldestIncludedDate.getDate() - (QUICK_TRANSACTION_LOOKBACK_DAYS - 1));
+        const firstDate = toDateInputValue(oldestIncludedDate);
+        const today = getTodayISO();
+        const shortcuts = new Map<
+            string,
+            {
+                categoryId: number;
+                categoryName: string;
+                categoryColor: string;
+                categoryIcon: string;
+                description: string;
+                amount: number;
+                amountCents: number;
+                count: number;
+                lastUsed: string;
+            }
+        >();
+
+        for (const tx of transactions) {
+            if (tx.type !== formData.type || isRecurringGeneratedTransaction(tx)) continue;
+            const transactionDate = tx.date.slice(0, 10);
+            if (transactionDate < firstDate || transactionDate > today) continue;
+
+            const categoryId = tx.category_id ?? tx.category?.id;
+            const category = tx.category ?? categories.find((candidate) => candidate.id === categoryId);
+            const description = tx.description?.trim();
+            const amount = Math.abs(Number(tx.amount));
+
+            if (
+                !categoryId ||
+                !category ||
+                category.type !== tx.type ||
+                !description ||
+                !Number.isFinite(amount) ||
+                amount <= 0
+            ) {
+                continue;
+            }
+
+            const amountCents = Math.round(amount * 100);
+            const recurringKey = `${tx.type}:${categoryId}:${normalizeRecurringDescription(description)}:${amountCents}`;
+            if (recurringShortcutKeys.has(recurringKey)) continue;
+
+            const key = `${categoryId}:${description.toLocaleLowerCase("it-IT")}:${amountCents}`;
+            const existing = shortcuts.get(key);
+
+            if (existing) {
+                existing.count += 1;
+                if (tx.date > existing.lastUsed) {
+                    existing.description = description;
+                    existing.lastUsed = tx.date;
+                }
+            } else {
+                shortcuts.set(key, {
+                    categoryId,
+                    categoryName: category.name,
+                    categoryColor: category.color,
+                    categoryIcon: category.icon,
+                    description,
+                    amount: amountCents / 100,
+                    amountCents,
+                    count: 1,
+                    lastUsed: tx.date,
+                });
+            }
+        }
+
+        return Array.from(shortcuts.values())
+            .sort((a, b) => b.count - a.count || b.lastUsed.localeCompare(a.lastUsed))
+            .slice(0, 5);
+    }, [transactions, categories, formData.type, recurringShortcutKeys]);
 
     // ────────────────────────────────────────────────
     // Filtra categorie per tipo corrente + ordina per frequenza d'uso
@@ -413,10 +517,10 @@ export default function NewTransactionForm({
                         }
                         className="
                             flex-1
-                            flex flex-col items-center justify-center
+                            flex items-center justify-center
                             rounded-xl
                             border
-                            px-4 py-3
+                            px-4 py-2
                             font-mono
                             uppercase
                             transition-all duration-200
@@ -436,7 +540,6 @@ export default function NewTransactionForm({
                         }}
                     >
                         <span className="text-sm font-bold tracking-[0.12em]">Entrata</span>
-                        <span className="text-[10px] opacity-60 mt-1 tracking-[0.08em]">aggiungi entrata</span>
                     </button>
 
                     <button
@@ -450,10 +553,10 @@ export default function NewTransactionForm({
                         }
                         className="
                             flex-1
-                            flex flex-col items-center justify-center
+                            flex items-center justify-center
                             rounded-xl
                             border
-                            px-4 py-3
+                            px-4 py-2
                             font-mono
                             uppercase
                             transition-all duration-200
@@ -471,9 +574,83 @@ export default function NewTransactionForm({
                         }}
                     >
                         <span className="text-sm font-bold tracking-[0.12em]">Spesa</span>
-                        <span className="text-[10px] opacity-60 mt-1 tracking-[0.08em]">aggiungi spesa</span>
                     </button>
                 </div>
+
+                {topQuickTransactions.length > 0 && !transaction && (
+                    <div className="mt-1">
+                        <div className="mb-0.5 flex justify-center">
+                            <span
+                                title={`Frequenza calcolata sugli ultimi ${QUICK_TRANSACTION_LOOKBACK_DAYS} giorni`}
+                                className="inline-flex items-center gap-0.5 rounded-full border border-white/10 bg-white/5 px-1 py-0.5 font-mono text-[7px] leading-none text-foreground/55"
+                            >
+                                <FiClock aria-hidden="true" size={8} />
+                                {QUICK_TRANSACTION_LOOKBACK_DAYS}g
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-0.5">
+                            {topQuickTransactions.map((shortcut) => {
+                                const active =
+                                    formData.category_id === shortcut.categoryId &&
+                                    formData.description.trim() === shortcut.description &&
+                                    Math.round(parseAmount(formData.amount as any) * 100) === shortcut.amountCents &&
+                                    formData.date === getTodayISO();
+                                const label = `${shortcut.categoryName} · ${shortcut.description} · ${eur(shortcut.amount)}`;
+
+                                return (
+                                    <button
+                                        key={`${shortcut.categoryId}:${shortcut.description.toLocaleLowerCase("it-IT")}:${shortcut.amountCents}`}
+                                        type="button"
+                                        disabled={loading || disabled}
+                                        aria-label={`Usa ${label}`}
+                                        aria-pressed={active}
+                                        title={`${label} · usata ${shortcut.count} ${
+                                            shortcut.count === 1 ? "volta" : "volte"
+                                        } negli ultimi ${QUICK_TRANSACTION_LOOKBACK_DAYS} giorni`}
+                                        className="relative isolate flex min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border px-0.5 py-1 font-mono transition-all duration-200 active:scale-95 disabled:opacity-40"
+                                        style={{
+                                            ...getCategoryStyle(
+                                                { color: shortcut.categoryColor, type: formData.type },
+                                                active,
+                                            ),
+                                            color: shortcut.categoryColor,
+                                        }}
+                                        onClick={() => {
+                                            setFormData((previous) => ({
+                                                ...previous,
+                                                category_id: shortcut.categoryId,
+                                                description: shortcut.description,
+                                                amount: shortcut.amount,
+                                                date: getTodayISO(),
+                                            }));
+                                            setErrors({});
+                                        }}
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className="pointer-events-none absolute -bottom-1 -right-1 z-0 opacity-[0.14]"
+                                            style={{ color: shortcut.categoryColor }}
+                                        >
+                                            {getCategoryIcon({ icon: shortcut.categoryIcon, type: formData.type })}
+                                        </span>
+                                        <span
+                                            className="relative z-10 w-full whitespace-nowrap text-center font-semibold leading-tight"
+                                            style={{ fontSize: `${Math.min(7, 90 / shortcut.description.length)}px` }}
+                                        >
+                                            {shortcut.description}
+                                        </span>
+                                        <span className="relative z-10 whitespace-nowrap pr-3 text-[7px] leading-tight">
+                                            {eur(shortcut.amount)}
+                                        </span>
+                                        <span className="absolute bottom-1 right-1 z-10 text-[7px] font-bold leading-none text-foreground/55">
+                                            {shortcut.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
 
                 {/* ────────────────────────────────────
                  * Categoria dinamica — Picker fullscreen
@@ -691,12 +868,8 @@ export default function NewTransactionForm({
                         }
                     />
                 </div>
-                {/* ────────────────────────────────────
-                 * Quick description picks (top 5 dinamiche)
-                 * ──────────────────────────────────── */}
-
                 {topDescriptions.length > 0 && (
-                    <div className="mt-3 grid grid-cols-5 gap-2">
+                    <div className="mt-2 grid grid-cols-5 gap-0.5">
                         {topDescriptions.map(({ label, count }) => {
                             const active = formData.description === label;
 
@@ -706,9 +879,9 @@ export default function NewTransactionForm({
                                     type="button"
                                     className="
                                         relative
+                                        min-w-0
                                         flex flex-col items-center justify-center
-                                        gap-0.5
-                                        px-2 py-2
+                                        px-0.5 pt-1 pb-3
                                         rounded-xl
                                         border
                                         font-mono
@@ -718,7 +891,7 @@ export default function NewTransactionForm({
                                     style={{
                                         borderColor: active ? typeAccentBorder : "rgba(255,255,255,0.10)",
                                         background: active ? typeAccentSoft : "rgba(255,255,255,0.04)",
-                                        color: active ? typeAccent : "hsl(var(--c-foreground) / 0.55)",
+                                        color: active ? typeAccent : "hsl(var(--c-foreground) / 0.75)",
                                         boxShadow: active
                                             ? `0 0 12px ${
                                                   formData.type === "entrata"
@@ -728,27 +901,30 @@ export default function NewTransactionForm({
                                             : undefined,
                                     }}
                                     onClick={() =>
-                                        setFormData((p) => ({
-                                            ...p,
+                                        setFormData((previous) => ({
+                                            ...previous,
                                             description: label,
                                         }))
                                     }
-                                    aria-label={`Imposta descrizione: ${label}`}
+                                    aria-label={`Imposta descrizione: ${label}, usata ${count} ${count === 1 ? "volta" : "volte"}`}
                                 >
-                                    <span className="text-[10px] leading-tight text-center line-clamp-2 max-w-[64px]">
+                                    <span
+                                        className="w-full whitespace-nowrap text-center leading-none"
+                                        style={{ fontSize: `${Math.min(7, 90 / label.length)}px` }}
+                                    >
                                         {label}
                                     </span>
-                                    {count > 0 && (
-                                        <span className="absolute bottom-0 right-2 text-[10px] font-medium opacity-50 leading-none">
-                                            {count}
-                                        </span>
-                                    )}
+                                    <span
+                                        className="absolute bottom-1 right-1 text-[8px] font-bold leading-none"
+                                        style={{ color: "hsl(var(--c-foreground) / 0.55)" }}
+                                    >
+                                        {count}
+                                    </span>
                                 </button>
                             );
                         })}
                     </div>
                 )}
-
                 {/* ────────────────────────────────────
                  * Importo + Data sulla stessa riga (+ reset)
                  * ──────────────────────────────────── */}
@@ -852,6 +1028,7 @@ export default function NewTransactionForm({
                                         accent={typeAccent}
                                         soft={typeAccentSoft}
                                         border={typeAccentBorder}
+                                        compact
                                     >
                                         +
                                     </AmountStepButton>
@@ -879,6 +1056,7 @@ export default function NewTransactionForm({
                                         accent={typeAccent}
                                         soft={typeAccentSoft}
                                         border={typeAccentBorder}
+                                        compact
                                     >
                                         −
                                     </AmountStepButton>
@@ -1270,7 +1448,7 @@ export default function NewTransactionForm({
 
 /*
   File: NewTransactionForm.tsx
-  Scopo: form creazione/modifica transazioni con picker categoria, quick amounts e stepper importo (±1 / ±0.1)
+  Scopo: form creazione/modifica transazioni con picker categoria, scorciatoie frequenti e stepper importo compatti
   Dipendenze: CategoriesContext, Input, Textarea, getIconComponent
   Note: input importo custom (decimal) per UX migliore; rounding/clamp per evitare bug float
 */

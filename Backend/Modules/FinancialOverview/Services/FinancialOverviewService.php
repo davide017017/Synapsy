@@ -26,6 +26,7 @@ class FinancialOverviewService {
       'amount',
       'category_id',
       'description',
+      DB::raw("CASE WHEN notes LIKE 'Generata da regola ricorrente ID:%' THEN 1 ELSE 0 END as is_recurring"),
       DB::raw("'spesa' as type"),
     ])->where('user_id', $uid);
 
@@ -36,6 +37,7 @@ class FinancialOverviewService {
       'amount',
       'category_id',
       'description',
+      DB::raw("CASE WHEN notes LIKE 'Generata da regola ricorrente ID:%' THEN 1 ELSE 0 END as is_recurring"),
       DB::raw("'entrata' as type"),
     ])->where('user_id', $uid);
 
@@ -70,6 +72,7 @@ class FinancialOverviewService {
         't.category_id',
         't.description',
         't.type',
+        't.is_recurring',
         // ── campi categoria (aggiunto icon) ─────────────────────────
         'c.name  as category_name',
         'c.type  as category_type',

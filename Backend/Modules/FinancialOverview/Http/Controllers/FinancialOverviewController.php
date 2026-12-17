@@ -80,6 +80,7 @@ class FinancialOverviewController extends Controller {
         'date' => $row->date,
         'amount' => $row->amount,
         'description' => $row->description,
+        'is_recurring' => (bool) $row->is_recurring,
         'category' => [
           'id' => $row->category_id,
           'name' => $row->category_name,

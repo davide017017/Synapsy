@@ -41,4 +41,30 @@ class TransactionsCategoryTest extends AuthenticatedTestCase
             $this->assertArrayHasKey('icon', $entry['category']);
         }
     }
+
+    #[Test]
+    public function overview_marks_recurring_generated_transactions_without_returning_notes(): void
+    {
+        $recurring = Spesa::factory()->forUser($this->user)->create([
+            'notes' => 'Generata da regola ricorrente ID: 42 - nota della regola',
+        ]);
+        $manual = Entrata::factory()->forUser($this->user)->create([
+            'notes' => 'Nota privata manuale',
+        ]);
+
+        $entries = $this->getJson('/api/v1/financialoverview')
+            ->assertStatus(200)
+            ->json();
+
+        $recurringEntry = collect($entries)->first(
+            fn (array $entry) => $entry['type'] === 'spesa' && $entry['id'] === $recurring->id
+        );
+        $manualEntry = collect($entries)->first(
+            fn (array $entry) => $entry['type'] === 'entrata' && $entry['id'] === $manual->id
+        );
+
+        $this->assertTrue($recurringEntry['is_recurring']);
+        $this->assertFalse($manualEntry['is_recurring']);
+        $this->assertArrayNotHasKey('notes', $recurringEntry);
+    }
 }

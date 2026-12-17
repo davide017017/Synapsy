@@ -13,6 +13,7 @@ interface AmountStepButtonProps {
   accent?: string;
   soft?: string;
   border?: string;
+  compact?: boolean;
 }
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
@@ -30,15 +31,20 @@ export function AmountStepButton({
   accent = DEFAULT_ACCENT,
   soft   = DEFAULT_SOFT,
   border = DEFAULT_BORDER,
+  compact = false,
 }: AmountStepButtonProps) {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
   // Forma arrotondata sopra o sotto in base alla posizione
-  const roundedClass =
-    position === "top"
+  const roundedClass = compact
+    ? position === "top"
+      ? "rounded-t-md rounded-b-none"
+      : "rounded-b-md rounded-t-none"
+    : position === "top"
       ? "rounded-t-full rounded-b-none"
       : "rounded-b-full rounded-t-none";
+  const sizeClass = compact ? "h-6 w-full sm:h-7" : "h-10 w-7 sm:h-11 sm:w-10";
 
   // Stili dinamici: hover e active applicati via inline style
   // perché i colori arrivano come stringhe CSS arbitrarie (es. "hsl(25 95% 53%)")
@@ -64,7 +70,7 @@ export function AmountStepButton({
       onMouseDown={() => setPressed(true)}
       onMouseUp={() => setPressed(false)}
       className={[
-        "h-10 w-7 sm:h-11 sm:w-10",
+        sizeClass,
         roundedClass,
         "border bg-black/25 font-mono font-semibold",
         "flex items-center justify-center",
@@ -74,7 +80,7 @@ export function AmountStepButton({
       ].join(" ")}
       style={dynamicStyle}
     >
-      <span className="text-xl font-bold leading-none select-none">
+      <span className={`font-bold leading-none select-none ${compact ? "text-base" : "text-xl"}`}>
         {children}
       </span>
     </button>
@@ -89,7 +95,7 @@ export function AmountStepButton({
  *
  * Cosa fa: renderizza un <button> con forma arrotondata sul lato superiore
  * o inferiore (prop `position`), feedback visivo hover/active tramite glow
- * e background dinamici, e supporto per colori tematici passati dall'esterno.
+ * e background dinamici, colori tematici e dimensioni compatte opzionali.
  *
  * Come lo fa: hover e active usano stato React locale (hovered, pressed) e
  * inline style — necessario perché i colori arrivano come stringhe CSS

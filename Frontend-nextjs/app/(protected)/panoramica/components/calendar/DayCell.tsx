@@ -1,9 +1,8 @@
 "use client";
 
 // ╔═══════════════════════════════════════════════════════╗
-// ║ DayCell.tsx — Cella giorno calendario (mobile compact)║
-// ║ - Mobile: ultra compatto per 7 colonne                 ║
-// ║ - Desktop: mantiene layout 2 colonne con barre          ║
+// ║ DayCell.tsx — Cella giorno calendario di Panoramica     ║
+// ║ - Mostra contatori, icone categoria e ricorrenze        ║
 // ╚═══════════════════════════════════════════════════════╝
 
 import { Transaction } from "@/types/models/transaction";
@@ -13,11 +12,82 @@ import { eur } from "@/utils/formatCurrency";
 import { toNum } from "@/lib/finance";
 import { ChartNoAxesCombined } from "lucide-react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { CATEGORY_ICONS_MAP } from "@/utils/categoryOptions";
+import { FiTag } from "react-icons/fi";
 
 // ---------------------------
 // Somma importi
 // ---------------------------
 const somma = (arr: Transaction[]) => arr.reduce((tot, t) => tot + toNum((t as any).amount), 0);
+
+type CategoryIndicator = {
+    key: string;
+    categoryName: string;
+    type: Transaction["type"];
+    amount: number;
+    icon?: NonNullable<Transaction["category"]>["icon"] | null;
+    color?: string | null;
+};
+
+function CategoryBadges({ items, className }: { items: CategoryIndicator[]; className: string }) {
+    if (items.length === 0) return null;
+    const visibleItems = items.slice(0, items.length > 6 ? 5 : 6);
+    const remaining = items.length - visibleItems.length;
+
+    return (
+        <span
+            className={className}
+            role="img"
+            aria-label={`${items.map((item) => `${item.categoryName}, ${item.type}`).join("; ")}${
+                remaining > 0 ? `; altre ${remaining} categorie` : ""
+            }`}
+        >
+            {visibleItems.map((item, index) => {
+                const Icon = item.icon ? CATEGORY_ICONS_MAP[item.icon] : undefined;
+                const typeBorder = item.type === "entrata" ? "border-primary/50" : "border-red-500/50";
+
+                return (
+                    <span
+                        key={item.key}
+                        className="relative flex h-[18px] w-3 shrink-0 items-center justify-center"
+                        style={{ zIndex: visibleItems.length - index }}
+                    >
+                        <span
+                            className={`absolute left-1/2 top-1/2 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-[40%] border bg-[hsl(var(--c-bg))] ${typeBorder}`}
+                            style={{ zIndex: 0 }}
+                        />
+                        {Icon ? (
+                            <Icon
+                                size={11}
+                                color={item.color || "#9ca3af"}
+                                title={`${item.categoryName} · ${item.type}`}
+                                style={{ position: "relative", zIndex: 1 }}
+                            />
+                        ) : (
+                            <FiTag
+                                size={11}
+                                color={item.color || "#9ca3af"}
+                                title={`${item.categoryName} · ${item.type}`}
+                                style={{ position: "relative", zIndex: 1 }}
+                            />
+                        )}
+                    </span>
+                );
+            })}
+            {remaining > 0 && (
+                <span className="relative flex h-[18px] w-3 shrink-0 items-center justify-center">
+                    <span
+                        className="absolute left-1/2 top-1/2 flex h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[40%] border border-foreground/40 bg-[hsl(var(--c-bg))] font-mono text-[7px] font-semibold"
+                        title={`${remaining} categorie non mostrate`}
+                        style={{ zIndex: visibleItems.length + 1 }}
+                    >
+                        <span style={{ position: "relative", zIndex: items.length + 1 }}>+{remaining}</span>
+                    </span>
+                </span>
+            )}
+        </span>
+    );
+}
 
 // ---------------------------
 // Component
@@ -29,7 +99,6 @@ export default function DayCell({
     transactions,
     showWeekDay,
     onClickDay,
-    maxImporto,
     ricorrenzeDelGiorno,
 }: DayCellProps) {
     // ---------------------------
@@ -41,14 +110,14 @@ export default function DayCell({
         date.getMonth() === now.getMonth() &&
         date.getFullYear() === now.getFullYear();
 
-    const isSunday = date.getDay() === 0;
+    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
 
     const opacity = monthDelta === 0 ? "" : "opacity-40";
     const border =
         isToday && monthDelta === 0
             ? "border-2 border-primary rounded-xl"
-            : isSunday
-              ? "border-2 border-warning rounded-xl"
+            : isWeekend
+              ? "border-2 border-[hsl(var(--c-warning)/0.55)] rounded-xl"
               : "border border-primary/40 rounded-sm";
     const todayClass =
         isToday && monthDelta === 0
@@ -64,8 +133,8 @@ export default function DayCell({
     // ---------------------------
     // Tx data
     // ---------------------------
-    const entrate = transactions.filter((t) => t.category?.type === "entrata");
-    const spese = transactions.filter((t) => t.category?.type === "spesa");
+    const entrate = transactions.filter((t) => t.type === "entrata");
+    const spese = transactions.filter((t) => t.type === "spesa");
 
     const totaleEntrate = somma(entrate);
     const totaleSpese = somma(spese);
@@ -73,23 +142,39 @@ export default function DayCell({
     const hasLeadingZero = day < 10;
 
     // ---------------------------
-    // Bars (mobile smaller)
+    // Icone uniche per categoria e tipo effettivo del movimento
     // ---------------------------
-    const barMaxHeightDesktop = 70;
-    const barMaxHeightMobile = 26;
+    const categoryIndicators = Array.from(
+        transactions.reduce((items, transaction) => {
+            const categoryId = transaction.category?.id ?? transaction.category_id ?? null;
+            const categoryName = transaction.category?.name ?? "Senza categoria";
+            const categoryKey = categoryId !== null
+                ? `id:${categoryId}`
+                : `name:${categoryName.trim().toLowerCase()}`;
+            const key = `${categoryKey}:${transaction.type}`;
+            const existing = items.get(key);
 
-    const minHeightDesktop = 16;
-    const minHeightMobile = 6;
+            if (existing) {
+                existing.amount += Math.abs(toNum(transaction.amount));
+            } else {
+                items.set(key, {
+                    key,
+                    categoryName,
+                    type: transaction.type,
+                    amount: Math.abs(toNum(transaction.amount)),
+                    icon: transaction.category?.icon,
+                    color: transaction.category?.color,
+                });
+            }
 
-    const barEntrateDesktop =
-        entrate.length > 0 ? Math.max(minHeightDesktop, (totaleEntrate / maxImporto) * barMaxHeightDesktop) : 0;
-    const barSpeseDesktop =
-        spese.length > 0 ? Math.max(minHeightDesktop, (totaleSpese / maxImporto) * barMaxHeightDesktop) : 0;
-
-    const barEntrateMobile =
-        entrate.length > 0 ? Math.max(minHeightMobile, (totaleEntrate / maxImporto) * barMaxHeightMobile) : 0;
-    const barSpeseMobile =
-        spese.length > 0 ? Math.max(minHeightMobile, (totaleSpese / maxImporto) * barMaxHeightMobile) : 0;
+            return items;
+        }, new Map<string, CategoryIndicator>()).values(),
+    ).sort(
+        (a, b) =>
+            b.amount - a.amount ||
+            a.categoryName.localeCompare(b.categoryName, "it") ||
+            a.key.localeCompare(b.key),
+    );
 
     // ---------------------------
     // Tooltip
@@ -110,11 +195,11 @@ export default function DayCell({
                 transition-all duration-150
                 ${onClickDay ? "cursor-pointer" : "cursor-default"}
 
-                /* Mobile compact */
-                p-1.5 min-h-[58px]
+                /* Mobile: griglia a sette colonne, altezza uniforme */
+                px-1.5 pt-1.5 pb-0 h-[94px] min-w-0
 
                 /* Desktop layout baseline */
-                sm:p-2 sm:min-h-[90px]
+                sm:p-2 sm:h-[136px]
             `}
             title={tooltip}
             onClick={() => onClickDay?.(date, transactions, ricorrenzeDelGiorno ?? [])}
@@ -152,21 +237,10 @@ export default function DayCell({
                     </span>
                 </div>
 
-                {/* Mini bars */}
-                <div className="mt-1 flex items-end gap-1 h-[26px]">
-                    <div className="flex-1 rounded bg-white/5 overflow-hidden">
-                        <div
-                            className="w-full bg-primary rounded-t-[3px]"
-                            style={{ height: `${barEntrateMobile}px` }}
-                        />{" "}
-                    </div>
-                    <div className="flex-1 rounded bg-white/5 overflow-hidden">
-                        <div
-                            className="w-full bg-orange-400 rounded-t-[3px]"
-                            style={{ height: `${barSpeseMobile}px` }}
-                        />{" "}
-                    </div>
-                </div>
+                <CategoryBadges
+                    items={categoryIndicators}
+                    className="relative left-1/2 mx-0 mt-1 flex w-[calc(100%+0.5rem)] max-w-[39px] min-w-0 -translate-x-1/2 flex-wrap justify-center gap-y-0.5 max-[363px]:max-w-[36px] max-[349px]:max-w-[24px]"
+                />
 
                 {/* Mini indicatori ricorrenze */}
                 {ricorrenzeDelGiorno && ricorrenzeDelGiorno.length > 0 && (
@@ -191,9 +265,9 @@ export default function DayCell({
             {/* ======================================================
                 DESKTOP (sm+): mantiene il tuo layout 2 colonne
                ====================================================== */}
-            <div className="hidden sm:grid grid-cols-[1.1fr_1fr] gap-2 h-full">
+            <div className="hidden h-full sm:grid grid-cols-[1.1fr_1fr] gap-2">
                 {/* ==== SINISTRA: Info giorno ==== */}
-                <div className="flex flex-col justify-between h-full">
+                <div className="flex h-full flex-col justify-between">
                     <div className="flex items-center gap-1">
                         {showWeekDay && <span className="text-[9px] text-gray-400">{weekDayLabel}</span>}
                         <span className="text-2xl font-bold leading-none tracking-wide font-mono">
@@ -251,37 +325,25 @@ export default function DayCell({
                     )}
                 </div>
 
-                {/* ==== DESTRA: Colonne verticali ==== */}
-                <div className="flex h-full items-end justify-center gap-2">
+                {/* ==== DESTRA: Icone e totali ==== */}
+                <div className="flex min-w-0 flex-col items-center justify-start gap-1">
+                    <CategoryBadges
+                        items={categoryIndicators}
+                        className="flex w-full min-w-0 flex-wrap justify-center gap-y-0.5"
+                    />
                     {entrate.length > 0 && (
-                        <div className="flex flex-col items-center justify-end h-full w-8">
-                            <div
-                                className="w-full rounded-t-lg bg-primary relative"
-                                style={{ height: `${barEntrateDesktop}px`, minHeight: `${minHeightDesktop}px` }}
-                            >
-                                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[10px] text-bg font-semibold">
-                                    {eur(totaleEntrate)}
-                                </span>
-                            </div>
-                            <span className="mt-0.5 text-[8px] text-primary font-semibold">Entrate</span>
-                        </div>
+                        <span className="flex items-center gap-0.5 whitespace-nowrap text-[8px] font-semibold text-primary">
+                            <ArrowUp className="h-2.5 w-2.5" />
+                            {eur(totaleEntrate)}
+                        </span>
                     )}
 
                     {spese.length > 0 && (
-                        <div className="flex flex-col items-center justify-end h-full w-9">
-                            <div
-                                className="w-full rounded-t-lg bg-orange-400 relative"
-                                style={{ height: `${barSpeseDesktop}px`, minHeight: `${minHeightDesktop}px` }}
-                            >
-                                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[10px] text-bg font-semibold">
-                                    {eur(totaleSpese)}
-                                </span>
-                            </div>
-                            <span className="mt-0.5 text-[8px] text-orange-400 font-semibold">Spese</span>
-                        </div>
+                        <span className="flex items-center gap-0.5 whitespace-nowrap text-[8px] font-semibold text-orange-400">
+                            <ArrowDown className="h-2.5 w-2.5" />
+                            {eur(totaleSpese)}
+                        </span>
                     )}
-
-                    {entrate.length === 0 && spese.length === 0 && <div className="w-12 h-3" />}
                 </div>
             </div>
         </div>
@@ -290,6 +352,6 @@ export default function DayCell({
 
 /* ===================================================
 File: DayCell.tsx
-Scopo: renderizza una cella giorno del calendario.
-Come: su mobile usa layout compatto (7 colonne) con mini stats + mini barre; da sm in su mantiene layout dettagliato con barre e importi.
+Scopo: renderizza una cella giorno del calendario di Panoramica.
+Come: usa altezze uniformi e mostra contatori, badge categoria/tipo e ricorrenze.
 =================================================== */
