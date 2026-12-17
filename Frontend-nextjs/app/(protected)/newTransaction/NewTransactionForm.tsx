@@ -396,7 +396,7 @@ export default function NewTransactionForm({
 
         return Array.from(shortcuts.values())
             .sort((a, b) => b.count - a.count || b.lastUsed.localeCompare(a.lastUsed))
-            .slice(0, 5);
+            .slice(0, 4);
     }, [transactions, categories, formData.type, recurringShortcutKeys]);
 
     // ────────────────────────────────────────────────
@@ -588,7 +588,7 @@ export default function NewTransactionForm({
                                 {QUICK_TRANSACTION_LOOKBACK_DAYS}g
                             </span>
                         </div>
-                        <div className="grid grid-cols-5 gap-0.5">
+                        <div className="grid grid-cols-4 gap-1">
                             {topQuickTransactions.map((shortcut) => {
                                 const active =
                                     formData.category_id === shortcut.categoryId &&
@@ -607,7 +607,7 @@ export default function NewTransactionForm({
                                         title={`${label} · usata ${shortcut.count} ${
                                             shortcut.count === 1 ? "volta" : "volte"
                                         } negli ultimi ${QUICK_TRANSACTION_LOOKBACK_DAYS} giorni`}
-                                        className="relative isolate flex min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border px-0.5 py-1 font-mono transition-all duration-200 active:scale-95 disabled:opacity-40"
+                                        className="relative isolate flex min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border px-1 py-1.5 font-mono transition-all duration-200 active:scale-95 disabled:opacity-40"
                                         style={{
                                             ...getCategoryStyle(
                                                 { color: shortcut.categoryColor, type: formData.type },
@@ -635,14 +635,14 @@ export default function NewTransactionForm({
                                         </span>
                                         <span
                                             className="relative z-10 w-full whitespace-nowrap text-center font-semibold leading-tight"
-                                            style={{ fontSize: `${Math.min(7, 90 / shortcut.description.length)}px` }}
+                                            style={{ fontSize: `${Math.min(9, 100 / shortcut.description.length)}px` }}
                                         >
                                             {shortcut.description}
                                         </span>
-                                        <span className="relative z-10 whitespace-nowrap pr-3 text-[7px] leading-tight">
+                                        <span className="relative z-10 whitespace-nowrap pr-4 text-[8px] leading-tight">
                                             {eur(shortcut.amount)}
                                         </span>
-                                        <span className="absolute bottom-1 right-1 z-10 text-[7px] font-bold leading-none text-foreground/55">
+                                        <span className="absolute bottom-1 right-1 z-10 text-[8px] font-bold leading-none text-foreground/55">
                                             {shortcut.count}
                                         </span>
                                     </button>

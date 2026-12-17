@@ -4,7 +4,7 @@
 // NewTransactionModal.tsx — Modale uniforme Tx
 // =====================================================
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Dialog from "@/app/components/ui/Dialog";
 import LoadingOverlay from "@/app/components/ui/LoadingOverlay";
 import NewTransactionForm from "./NewTransactionForm";
@@ -29,6 +29,23 @@ export default function NewTransactionModal({
     const [loadingAction, setLoadingAction] = useState<"save" | "delete" | null>(null);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [formValues, setFormValues] = useState<Partial<any>>({});
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const html = document.documentElement;
+        const body = document.body;
+        const previousHtmlOverscroll = html.style.overscrollBehaviorY;
+        const previousBodyOverscroll = body.style.overscrollBehaviorY;
+
+        html.style.overscrollBehaviorY = "none";
+        body.style.overscrollBehaviorY = "none";
+
+        return () => {
+            html.style.overscrollBehaviorY = previousHtmlOverscroll;
+            body.style.overscrollBehaviorY = previousBodyOverscroll;
+        };
+    }, [isOpen]);
 
     // ───────── Stato: picker categoria aperto? ─────────
     const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
@@ -135,7 +152,7 @@ export default function NewTransactionModal({
                   w-full max-w-lg min-w-[320px]
                   max-h-[100vh]
                   overflow-y-auto
-                  overscroll-contain
+                  overscroll-y-none
                   rounded-2xl
                   border border-white/10
                   bg-black/70
