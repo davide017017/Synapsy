@@ -22,7 +22,7 @@ Web app: [https://synapsy-dev.vercel.app/](https://synapsy-dev.vercel.app/)
 
 | Parte    | Tecnologie |
 | -------- | ---------- |
-| Backend  | PHP ^8.2, Laravel ^12.0, Laravel Sanctum ^4.1, nwidart/laravel-modules ^12.0 |
+| Backend  | PHP ^8.4, Laravel ^12.0, Laravel Sanctum ^4.1, nwidart/laravel-modules ^12.0 |
 | Frontend | Next.js ^15.5.28, React 18.2.0, TypeScript 5.5.4, Tailwind CSS 3.4.17, NextAuth ^4.24.15 |
 | Mobile   | Expo ^54, React Native 0.81.4, React 19.1.0, TypeScript ~5.9.2 |
 | Test     | PHPUnit (backend), Vitest ^3.2.4 e Playwright ^1.55.0 (frontend), Jest (mobile) |
@@ -48,7 +48,7 @@ Documentazione dettagliata:
 
 ## Setup
 
-Requisiti: PHP 8.2+, Composer, Node.js 20+ e npm, un database MySQL o PostgreSQL.
+Requisiti: PHP 8.4+, Composer, Node.js 20+ e npm, un database MySQL o PostgreSQL.
 
 ### Backend
 
