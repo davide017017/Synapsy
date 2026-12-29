@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM php:8.2-cli-alpine AS build
+FROM php:8.4-cli-alpine AS build
 
 # Install dependencies for PHP extensions and Node.js
 RUN apk add --no-cache --virtual .build-deps \
@@ -38,7 +38,7 @@ RUN if [ -f package.json ]; then npm ci && npm run build; fi
 # Fix permissions
 RUN chown -R www-data:www-data storage bootstrap/cache
 
-FROM php:8.2-cli-alpine
+FROM php:8.4-cli-alpine
 
 RUN apk add --no-cache \
         postgresql-libs \
