@@ -1,0 +1,142 @@
+// Card: lista compatta dei prossimi pagamenti/incassi.
+// Unisce ricorrenze + spese/entrate manuali con data futura (endpoint
+
+"use client";
+
+import { CalendarCheck, ArrowRight, Repeat } from "lucide-react";
+import DashboardCard from "./DashboardCard";
+import LoadingSpinnerCard from "./loading/LoadingSpinnerCard";
+import { useUpcomingPayments } from "../hooks/useUpcomingPayments";
+import type { UpcomingEntry } from "@/lib/api/upcomingApi";
+import { parseYMD } from "@/lib/finance";
+import { eur } from "@/utils/formatCurrency";
+
+const LIMIT = 8;
+
+// parseYMD: niente slittamento di fuso orario
+export function formatShort(dateStr: string): string {
+    return parseYMD(dateStr).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" });
+}
+
+export function importoClass(type: UpcomingEntry["type"]): string {
+    return type === "spesa" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400";
+}
+export function simbolo(type: UpcomingEntry["type"]): string {
+    return type === "spesa" ? "−" : "+";
+}
+
+export default function ProssimiPagamentiCard() {
+    const { entries, loading, error } = useUpcomingPayments(30, LIMIT);
+
+    if (loading) {
+        return (
+            <LoadingSpinnerCard
+                icon={<CalendarCheck size={20} />}
+                title="Prossimi pagamenti"
+                message="Caricamento prossimi pagamenti..."
+            />
+        );
+    }
+
+    if (error) {
+        return (
+            <DashboardCard icon={<CalendarCheck size={20} />} title="Prossimi pagamenti">
+                <p className="text-red-500 text-sm">{error}</p>
+            </DashboardCard>
+        );
+    }
+
+    if (entries.length === 0) {
+        return (
+            <DashboardCard
+                icon={<CalendarCheck size={20} />}
+                title="Prossimi pagamenti"
+                value="—"
+                href="/ricorrenti"
+                footer={
+                    <span className="group inline-flex items-center gap-1 text-primary font-medium">
+                        Nessun pagamento imminente • crea o modifica
+                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                }
+            >
+                <span className="text-xs text-gray-400">
+                    Aggiungi una ricorrenza o una spesa/entrata futura per vederla qui
+                </span>
+            </DashboardCard>
+        );
+    }
+
+    // Primo elemento e resto compatto, max 3 visibili
+    const [primo, ...resto] = entries;
+    const restoVisibile = resto.slice(0, 3);
+    const restoNascosti = resto.length - restoVisibile.length;
+
+    return (
+        <DashboardCard
+            icon={<CalendarCheck size={20} />}
+            title="Prossimi pagamenti"
+            value={
+                <span className={importoClass(primo.type)}>
+                    {simbolo(primo.type)} {eur(primo.amount)}
+                </span>
+            }
+            href="/ricorrenti"
+            footer={
+                <span className="group inline-flex items-center gap-1 text-primary font-medium">
+                    Dettagli e gestione
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                </span>
+            }
+        >
+            <div className="flex flex-col gap-3">
+                {/* Primo elemento: descrizione + icona ricorrente + data breve (importo già nel value grande) */}
+                <div className="flex items-center gap-1 text-xs text-gray-400 font-normal">
+                    <span className="truncate" title={primo.description}>
+                        {primo.description || "—"}
+                    </span>
+                    {primo.source === "ricorrenza" && (
+                        <Repeat size={12} className="text-primary shrink-0" aria-label="Ricorrente" />
+                    )}
+                    <span className="shrink-0">· {formatShort(primo.date)}</span>
+                </div>
+
+                {restoVisibile.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                        {restoVisibile.map((e) => (
+                            <li key={`${e.source}-${e.type}-${e.id}`}>
+                                <UpcomingRow entry={e} />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {restoNascosti > 0 && <span className="text-[10px] text-gray-400">+{restoNascosti} altri</span>}
+            </div>
+        </DashboardCard>
+    );
+}
+
+// Riga compatta (elementi dal 2° in poi)
+// Ispirata a RicorrenzaItem.tsx: bordo sinistro colorato,
+// data breve, descrizione troncata, importo colorato.
+function UpcomingRow({ entry }: { entry: UpcomingEntry }) {
+    const borderClass = entry.type === "spesa" ? "border-l-red-400/70" : "border-l-emerald-400/70";
+
+    return (
+        <div
+            className={`flex items-center gap-2 pl-2 pr-1 py-1 rounded-md border-l-4 ${borderClass} bg-black/[.02] dark:bg-white/[.04]`}
+        >
+            <span className="shrink-0 font-mono text-[10px] text-gray-400">{formatShort(entry.date)}</span>
+            <span className="truncate flex-1" title={entry.description}>
+                {entry.description || "—"}
+            </span>
+            {entry.source === "ricorrenza" && (
+                <Repeat size={11} className="shrink-0 text-primary" aria-label="Ricorrente" />
+            )}
+            <span className={`shrink-0 font-semibold ${importoClass(entry.type)}`}>
+                {simbolo(entry.type)} {eur(entry.amount)}
+            </span>
+        </div>
+    );
+}

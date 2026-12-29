@@ -1,0 +1,128 @@
+/* TEMA DARK — PALETTE ESTESA E OTTIMIZZATA (HSL) */
+[data-theme="dark"] {
+    /* Base generale */
+    --c-bg: 235 15% 10%; /* Sfondo generale (grigio blu scurissimo) */
+    --c-bg-alt: 230 16% 16%; /* Sfondo elevato/box */
+    --c-bg-soft: 235 13% 13%; /* Variante soft */
+    --c-bg-elevate: 230 17% 21%; /* Box/dialog/overlay */
+    --c-bg-glass: 230 12% 17% / 0.8; /* Effetto glass traslucido */
+
+    --c-text: 220 60% 96%; /* Testo primario (quasi bianco, blu tenue) */
+    --c-text-secondary: 220 12% 70%; /* Testo secondario */
+    --c-text-tertiary: 220 7% 50%; /* Testo terziario/disattivato */
+    --c-text-invert: 230 11% 18%; /* Per badge su bg chiaro */
+
+    /* Colori brand/primari */
+    --c-primary: 159 68% 54%; /* Verde menta principale */
+    --c-primary-light: 159 89% 60%; /* Verde menta chiaro */
+    --c-primary-dark: 159 59% 36%; /* Verde menta scuro */
+    --c-primary-gradient: linear-gradient(180deg, hsl(159 68% 54%) 0%, hsl(160, 31%, 21%) 100%);
+    --c-primary-border: 159 68% 54% / 0.18; /* Bordo verde menta soft */
+    --c-primary-shadow: 159 68% 54% / 0.13; /* Ombra verde menta soft */
+
+    /* Colori secondari */
+    --c-secondary: 220 15% 52%; /* Grigio/blu pastello (base) */
+    --c-secondary-light: 220 20% 72%; /* Grigio blu chiaro */
+    --c-secondary-dark: 220 10% 34%; /* Grigio blu scuro */
+
+    /* Semantic */
+    --c-success: 148 68% 73%; /* Verde successo pastello */
+    --c-success-dark: 148 62% 51%; /* Verde successo scuro */
+    --c-danger: 358 74% 68%; /* Rosso errore pastello */
+    --c-danger-dark: 358 54% 48%; /* Rosso errore scuro */
+    --c-warning: 44 95% 58%; /* Giallo avviso */
+    --c-warning-dark: 44 73% 44%; /* Giallo avviso scuro */
+
+    /* Tabella - Palette dedicata */
+    --c-table-bg: 230 11% 13%; /* Sfondo tabella */
+    --c-table-bg-alt: 230 12% 19%; /* Sfondo alternativo (righe alternate) */
+    --c-table-header-bg: 230 12% 16%; /* Sfondo header tabella */
+    --c-table-header-text: 220 17% 80%; /* Testo header */
+    --c-table-text: 220 20% 92%; /* Testo celle principali */
+    --c-table-text-secondary: 220 10% 64%; /* Testo celle secondarie */
+    --c-table-divider: 220 9% 27%; /* Bordo righe e colonne */
+    --c-table-row-hover: 230 12% 20%; /* Hover row */
+    --c-table-row-selected: 159 89% 60% / 0.13; /* Riga selezionata (verde menta trasl.) */
+    --c-table-accent: 200 92% 76%; /* Accent/blu badge o icone */
+
+    --c-table-danger: 358 31% 88%; /* Rosso soft tabella */
+    --c-table-danger-2: 358 70% 67%; /* Rosso soft tabella */
+
+    --c-table-success: 148 37% 88%; /* Verde soft tabella */
+    --c-table-success-2: 148 70% 68%; /* Verde soft tabella */
+
+    /* Divider mese/anno (tabella) */
+    --c-table-divider-year-bg: 220 13% 16%; /* Divider anno (grigio blu pastello) */
+    --c-table-divider-month-bg: 220 14% 20%; /* Divider mese (grigio blu più chiaro) */
+
+    /* Gradients tabella (se servono) */
+    --c-table-header-gradient: linear-gradient(90deg, hsl(230 12% 16%) 0%, hsl(230 11% 13%) 100%);
+    --c-table-row-gradient: linear-gradient(90deg, hsl(230 12% 19%) 0%, hsl(230 11% 13%) 100%);
+
+    /* Modal/Overlay */
+
+    --modal-bg: 140 12% 10%;
+
+    --modal-border: hsl(var(--c-primary-border));
+    --modal-text: hsl(var(--c-text));
+    --modal-title: hsl(var(--c-primary));
+    --modal-danger: hsl(var(--c-danger));
+    --modal-warning: hsl(var(--c-warning));
+    --modal-success: hsl(var(--c-success));
+    --modal-info: hsl(var(--c-primary-light, 159 89% 60%));
+
+    /* PALETTE FREQUENZE — RICORRENZE (PILLS) */
+
+    /* Giornaliera (blu pastello) */
+    --c-freq-daily-bg: 210 52% 23%; /* Blu pastello */
+    --c-freq-daily-text: 220 50% 96%; /* Quasi bianco */
+    --c-freq-daily-border: 210 52% 33%; /* Blu accento più chiaro */
+
+    /* Settimanale (azzurro/verde acqua soft) */
+    --c-freq-weekly-bg: 184 40% 30%; /* Verde acqua spento */
+    --c-freq-weekly-text: 220 30% 95%; /* Quasi bianco */
+    --c-freq-weekly-border: 184 42% 38%; /* Verde acqua accento */
+
+    /* Mensile (verde menta desaturato) */
+    --c-freq-monthly-bg: 159 32% 27%; /* Verde menta soft */
+    --c-freq-monthly-text: 150 20% 92%; /* Bianco sporco */
+    --c-freq-monthly-border: 159 38% 40%; /* Verde menta bordo */
+
+    /* Annuale (giallo beige) */
+    --c-freq-annually-bg: 44 35% 34%; /* Giallo senape soft */
+    --c-freq-annually-text: 44 20% 90%; /* Bianco/beige chiaro */
+    --c-freq-annually-border: 44 36% 44%; /* Giallo/beige bordo */
+
+    /* Biennale (viola/lilla tenue) */
+    --c-freq-biennial-bg: 285 20% 32%; /* Lilla soft */
+    --c-freq-biennial-text: 285 15% 92%; /* Bianco lilla */
+    --c-freq-biennial-border: 285 22% 40%; /* Lilla bordo */
+
+    /* Personalizzata/altro (grigio pastello) */
+    --c-freq-custom-bg: 220 10% 32%; /* Grigio pastello */
+    --c-freq-custom-text: 220 10% 92%; /* Bianco grigio */
+    --c-freq-custom-border: 220 12% 45%; /* Grigio bordo */
+
+    /* SALDO / TOTALI */
+
+    --c-total-positive-bg: 148 22% 22%; /* Verde scuro desaturo */
+    --c-total-positive-border: 148 29% 42%; /* Verde più chiaro per bordo */
+    --c-total-positive-text: 145 70% 84%; /* Verde/grigio chiaro */
+
+    --c-total-negative-bg: 358 19% 22%; /* Rosso scuro spento */
+    --c-total-negative-border: 358 36% 42%; /* Rosso scuro per bordo */
+    --c-total-negative-text: 0 0% 100%; /* Bianco per testo */
+
+    --c-total-neutral-bg: 220 6% 21%; /* Grigio neutro */
+    --c-total-neutral-border: 220 10% 40%; /* Grigio per bordo */
+    --c-total-neutral-text: 220 15% 72%; /* Grigio chiaro */
+
+    /* Colonna saldo zero (grigio divider) */
+    --c-total-zero-bg: 220 9% 27%; /* Grigio divider */
+    --c-total-zero-border: 220 10% 40%; /* Bordo opzionale */
+    --c-total-zero-text: 220 20% 92%; /* Testo opzionale */
+
+    /* Category Colors */
+    --c-category-div-bg: 220 15% 12%;
+    --c-category-div-text: 220 60% 96%;
+}

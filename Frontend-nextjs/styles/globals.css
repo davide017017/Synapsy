@@ -1,0 +1,213 @@
+/* TailwindCSS base, components, utilities */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Stili base (body, html, transizioni globali) */
+@layer base {
+    /* Root HTML */
+    html {
+        transition:
+            background-color 0.3s,
+            color 0.3s;
+        touch-action: manipulation;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+
+    /* Body base */
+    body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        /* Usa HSL per uniformità temi */
+        background-color: hsl(var(--c-bg));
+        color: hsl(var(--c-text));
+        font-family: var(--font-sans);
+        max-width: 100vw;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Comportamento touch da app */
+    * {
+        touch-action: manipulation;
+    }
+
+    /* Input number: nasconde lo spinner nativo */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    input[type="number"] {
+        appearance: textfield;
+    }
+    /* Date input: nasconde icona nativa (Chrome/Edge) */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+        opacity: 0;
+        cursor: pointer;
+    }
+}
+
+@keyframes spin-slow {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(-360deg);
+    }
+}
+
+.animate-spin-slow {
+    animation: spin-slow 1.3s ease-in-out;
+}
+
+/* Splash screen — cervello pixel-grid */
+@keyframes pop {
+    0%,
+    100% {
+        transform: scale(0.4);
+        opacity: 0.3;
+    }
+    50% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.node {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: pop 1.6s ease-in-out infinite;
+}
+@keyframes splash-progress {
+    0% {
+        transform: translateX(-200%);
+    }
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+.animate-splash-progress {
+    animation: splash-progress 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .node {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+    .animate-splash-progress {
+        animation: none;
+        width: 100%;
+    }
+}
+
+/* Logo glow animato */
+
+.logo-glow-orbit {
+    position: absolute;
+    width: var(--logo-glow-size, 54px);
+    height: var(--logo-glow-size, 54px);
+    border-radius: 9999px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.logo-glow-orbit::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: inherit;
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        hsl(var(--c-primary) / 0) 40deg,
+        hsl(var(--c-primary) / 0.45) 120deg,
+        hsl(var(--c-primary) / 0.16) 220deg,
+        hsl(var(--c-primary) / 0.36) 300deg,
+        transparent 360deg
+    );
+    filter: blur(10px);
+    animation: logoGlowSpin var(--logo-glow-speed, 9s) linear infinite;
+}
+
+.logo-glow-orbit::after {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border-radius: inherit;
+    box-shadow:
+        0 0 14px hsl(var(--c-primary) / 0.22),
+        0 0 28px hsl(var(--c-primary) / 0.14);
+}
+
+@keyframes logoGlowSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Logo scossa elettrica random */
+
+.logo-electric-shock {
+    position: absolute;
+    z-index: 5;
+    width: calc(var(--logo-glow-size, 54px) * 1.2);
+    height: calc(var(--logo-glow-size, 54px) * 1.2);
+    pointer-events: none;
+    opacity: 0;
+    border-radius: 9999px;
+    background: linear-gradient(
+        115deg,
+        transparent 0%,
+        transparent 38%,
+        hsl(var(--c-primary) / 0.95) 42%,
+        white 44%,
+        hsl(var(--c-primary) / 0.8) 47%,
+        transparent 52%,
+        transparent 100%
+    );
+    filter: blur(0.2px) drop-shadow(0 0 6px hsl(var(--c-primary) / 0.9))
+        drop-shadow(0 0 14px hsl(var(--c-primary) / 0.55));
+    animation: logoElectricShock 420ms ease-out forwards;
+}
+
+@keyframes logoElectricShock {
+    0% {
+        opacity: 0;
+        transform: rotate(18deg) scale(0.6) translate(-4px, 2px);
+        clip-path: polygon(48% 0%, 55% 0%, 46% 35%, 62% 36%, 35% 100%, 43% 55%, 28% 54%);
+    }
+
+    20% {
+        opacity: 1;
+        transform: rotate(145deg) scale(1.08) translate(3px, -2px);
+    }
+
+    42% {
+        opacity: 0.85;
+        transform: rotate(248deg) scale(0.92) translate(-2px, 4px);
+        clip-path: polygon(50% 0%, 58% 0%, 44% 38%, 65% 39%, 31% 100%, 42% 57%, 25% 56%);
+    }
+
+    70% {
+        opacity: 0.35;
+        transform: rotate(310deg) scale(1.15) translate(2px, 0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: rotate(390deg) scale(0.7) translate(0, 0);
+    }
+}

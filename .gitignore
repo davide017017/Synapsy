@@ -1,0 +1,101 @@
+# Dipendenze
+/vendor
+/node_modules
+
+# Build Artifacts & Output
+/public/build
+/public/hot
+
+# Environment Files & Sensitive Configuration
+.env
+.env.backup
+.env.production
+.env.local
+.env.testing
+# File di autenticazione di Composer
+/auth.json
+Homestead.json
+Homestead.yaml
+
+# Storage & Framework Generated Files
+# Symlink target per storage/app/public
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/framework/cache/*
+/storage/framework/sessions/*
+# Se usi cache per i test
+/storage/framework/testing/*
+# Viste Blade compilate
+/storage/framework/views/*
+# Log delle applicazioni
+/storage/logs/*.log
+
+# Generated Files & Caches (Tool Specific)
+/.phpunit.cache
+.phpunit.result.cache
+
+
+# IDE & Editor Configuration
+.phpactor.json
+.phpstorm.meta.php
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+
+# Log Files (Other)
+npm-debug.log
+yarn-error.log
+
+# OS Specific Files
+# macOS
+.DS_Store
+# Windows
+Thumbs.db
+
+# Personal Files (Custom)
+/Z_appunti personali
+phpinfo.txt
+
+# Custom scripts and tools
+_DEV-Scripts/
+
+coverage/
+
+Frontend-rn-exp
+# Node / Next.js
+node_modules/
+.next/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Laravel
+vendor/
+storage/*.key
+storage/app/*
+storage/logs/*
+storage/framework/*
+!storage/framework/.gitignore
+
+# Build & temp
+public/hot
+*.hot-update.js
+*.hot-update.json
+
+
+# Laravel build / dev server
+Backend/public/hot
+
+# Log applicazione
+Backend/storage/logs/*.log
+
+NOTE.MD
+
+# MIa DOCUMENTAZIONE PERSONALE
+NotePersonali
+
+/.claude
+/.continue

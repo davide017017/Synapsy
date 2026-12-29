@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature\Helpers;
+
+use App\Helpers\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class ApiResponseTest extends TestCase
+{
+    #[Test]
+    public function it_returns_success_response_with_default_values()
+    {
+        $response = ApiResponse::success();
+
+        $this->assertInstanceOf(JsonResponse::class, $response);
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertEquals([
+            'success' => true,
+            'message' => 'OK',
+            'data' => null,
+        ], $response->getData(true));
+    }
+
+    #[Test]
+    public function it_returns_success_response_with_custom_message_and_data()
+    {
+        $response = ApiResponse::success('Tutto a posto', ['foo' => 'bar'], 201);
+
+        $this->assertEquals(201, $response->getStatusCode());
+        $this->assertEquals([
+            'success' => true,
+            'message' => 'Tutto a posto',
+            'data' => ['foo' => 'bar'],
+        ], $response->getData(true));
+    }
+
+    #[Test]
+    public function it_returns_error_response_with_default_values()
+    {
+        $response = ApiResponse::error();
+
+        $this->assertEquals(400, $response->getStatusCode());
+        $this->assertEquals([
+            'success' => false,
+            'message' => 'Errore',
+            'errors' => null,
+        ], $response->getData(true));
+    }
+
+    #[Test]
+    public function it_returns_error_response_with_custom_message_and_errors()
+    {
+        $response = ApiResponse::error('Errore grave', ['campo' => 'obbligatorio'], 422);
+
+        $this->assertEquals(422, $response->getStatusCode());
+        $this->assertEquals([
+            'success' => false,
+            'message' => 'Errore grave',
+            'errors' => ['campo' => 'obbligatorio'],
+        ], $response->getData(true));
+    }
+}

@@ -1,0 +1,960 @@
+"use client";
+
+import { useState, useMemo, useEffect } from "react";
+import type { CSSProperties } from "react";
+import { RicorrenzaBase } from "@/types/models/ricorrenza";
+import type { NewRicorrenzaFormProps } from "@/types";
+import { useCategories } from "@/context/CategoriesContext";
+import type { Category } from "@/types/models/category";
+import { Input } from "@/app/components/ui/Input";
+import { Textarea } from "@/app/components/ui/Textarea";
+import { FiRotateCcw } from "react-icons/fi";
+import { AmountStepButton } from "@/app/components/ui/AmountStepButton";
+import type { IconType } from "react-icons";
+import { getIconComponent } from "@/utils/categoryOptions";
+
+function cn(...classes: Array<string | false | null | undefined>) {
+    return classes.filter(Boolean).join(" ");
+}
+
+function getCategoryIcon(cat: { icon?: string; type: "entrata" | "spesa" }) {
+    const Icon = getIconComponent(cat.icon as any) as IconType;
+    if (!cat.icon) return <span className="text-2xl">{cat.type === "entrata" ? "⬆️" : "⬇️"}</span>;
+    return <Icon className="text-3xl" />;
+}
+
+function withAlpha(hex: string | undefined, alphaHex: string) {
+    if (!hex) return undefined;
+    if (!hex.startsWith("#") || hex.length !== 7) return hex;
+    return hex + alphaHex;
+}
+
+function getCategoryStyle(cat: { color?: string; type: "entrata" | "spesa" }, isActive: boolean): CSSProperties {
+    const fallback = cat.type === "entrata" ? "#22c55e" : "#ef4444";
+    const base = cat.color || fallback;
+    return {
+        background: `linear-gradient(135deg, ${withAlpha(base, "20")}, ${withAlpha(base, "08")})`,
+        borderColor: withAlpha(base, isActive ? "AA" : "55"),
+        boxShadow: isActive
+            ? `0 0 18px ${withAlpha(base, "55")}, inset 0 0 18px ${withAlpha(base, "33")}`
+            : `inset 0 0 14px ${withAlpha(base, "22")}`,
+    };
+}
+
+function toDateInputValue(dateString?: string) {
+    const d = dateString ? new Date(dateString) : new Date();
+    const month = (d.getMonth() + 1).toString().padStart(2, "0");
+    const day = d.getDate().toString().padStart(2, "0");
+    return `${d.getFullYear()}-${month}-${day}`;
+}
+
+const AMOUNT_DECIMALS = 2;
+const AMOUNT_MIN = 0;
+const QUICK_AMOUNTS = [9.99, 29.99, 50, 100];
+
+function roundTo(n: number, decimals: number) {
+    const f = Math.pow(10, decimals);
+    return Math.round(n * f) / f;
+}
+
+function clampMin(n: number, min: number) {
+    return Math.max(min, n);
+}
+
+function parseAmount(raw: string | number) {
+    if (typeof raw === "number") return raw;
+    const s = String(raw ?? "")
+        .trim()
+        .replace(",", ".");
+    const n = Number(s);
+    return Number.isFinite(n) ? n : 0;
+}
+
+const fmtDDMM = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit" });
+
+function toISODate(d: Date) {
+    const month = (d.getMonth() + 1).toString().padStart(2, "0");
+    const day = d.getDate().toString().padStart(2, "0");
+    return `${d.getFullYear()}-${month}-${day}`;
+}
+
+function formatDDMM(d: Date) {
+    return fmtDDMM.format(d);
+}
+
+export default function NewRicorrenzaForm({
+    onSave,
+    onCancel,
+    initialValues,
+    onChangeForm,
+    categoryPickerOpen,
+    onCategoryPickerOpenChange,
+}: NewRicorrenzaFormProps) {
+    const { categories, loading: loadingCategories } = useCategories();
+
+    const [formData, setFormData] = useState<RicorrenzaBase>({
+        nome: initialValues?.nome || "",
+        importo: initialValues?.importo || 0,
+        frequenza: initialValues?.frequenza || "monthly",
+        prossima: toDateInputValue(initialValues?.prossima),
+        category_id: initialValues?.category_id ?? (initialValues as any)?.category?.id ?? 0,
+        notes: initialValues?.notes || "",
+        type: initialValues?.type || "entrata",
+        is_active: initialValues?.is_active ?? true,
+        interval: initialValues?.interval || 1,
+    });
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [loading, setLoading] = useState(false);
+
+    const typeAccent = formData.type === "entrata" ? "hsl(var(--c-success))" : "hsl(var(--c-danger))";
+
+    const typeAccentSoft = formData.type === "entrata" ? "hsl(var(--c-success) / 0.12)" : "hsl(var(--c-danger) / 0.12)";
+
+    const typeAccentBorder =
+        formData.type === "entrata" ? "hsl(var(--c-success) / 0.35)" : "hsl(var(--c-danger) / 0.35)";
+
+    const showCategoryPicker = categoryPickerOpen ?? false;
+    const openCategoryPicker = () => onCategoryPickerOpenChange?.(true);
+    const closeCategoryPicker = () => onCategoryPickerOpenChange?.(false);
+
+    const [isResetImportoAnimating, setIsResetImportoAnimating] = useState(false);
+    const [isResetDataAnimating, setIsResetDataAnimating] = useState(false);
+
+    useEffect(() => {
+        if (initialValues) {
+            setFormData((prev) => ({
+                ...prev,
+                ...initialValues,
+                prossima: toDateInputValue(initialValues.prossima),
+                importo: initialValues.importo ?? 0,
+                is_active: initialValues.is_active ?? true,
+                interval: initialValues.interval ?? 1,
+                category_id: initialValues.category_id ?? (initialValues as any)?.category?.id ?? 0,
+            }));
+        }
+    }, [initialValues]);
+
+    useEffect(() => {
+        if (onChangeForm) onChangeForm(formData);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData]);
+
+    const filteredCategories = useMemo(
+        () => categories.filter((cat: Category) => cat.type === formData.type),
+        [categories, formData.type],
+    );
+
+    const d0 = new Date();
+    const d1 = new Date();
+    d1.setDate(d1.getDate() + 1);
+    const d7 = new Date();
+    d7.setDate(d7.getDate() + 7);
+    const d30 = new Date();
+    d30.setDate(d30.getDate() + 30);
+
+    const applyAmountDelta = (delta: number) => {
+        setFormData((p) => {
+            const current = parseAmount(p.importo as any);
+            const next = clampMin(roundTo(current + delta, AMOUNT_DECIMALS), AMOUNT_MIN);
+            return { ...p, importo: next };
+        });
+    };
+
+    const handleResetImporto = () => {
+        if (isResetImportoAnimating) return;
+        setFormData((p) => ({ ...p, importo: 0 }));
+        setIsResetImportoAnimating(true);
+        setTimeout(() => setIsResetImportoAnimating(false), 1300);
+    };
+
+    const handleResetData = () => {
+        if (isResetDataAnimating) return;
+        setFormData((p) => ({ ...p, prossima: toDateInputValue() }));
+        setIsResetDataAnimating(true);
+        setTimeout(() => setIsResetDataAnimating(false), 1300);
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const errs: Record<string, string> = {};
+        if (!formData.nome.trim()) errs.nome = "Il nome è obbligatorio";
+        if (!formData.importo || isNaN(formData.importo) || Number(formData.importo) <= 0)
+            errs.importo = "L'importo deve essere maggiore di 0";
+        if (!formData.prossima) errs.prossima = "La data è obbligatoria";
+        if (!formData.category_id) errs.category_id = "Seleziona una categoria";
+        setErrors(errs);
+        if (Object.keys(errs).length) return;
+
+        setLoading(true);
+        try {
+            await onSave(formData);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleReset = () => {
+        if (!initialValues) return;
+        setFormData({
+            nome: initialValues.nome || "",
+            importo: initialValues.importo ?? 0,
+            frequenza: initialValues.frequenza || "monthly",
+            prossima: toDateInputValue(initialValues.prossima),
+            category_id: initialValues.category_id ?? (initialValues as any)?.category?.id ?? 0,
+            notes: initialValues.notes || "",
+            type: initialValues.type || "entrata",
+            is_active: initialValues.is_active ?? true,
+            interval: initialValues.interval ?? 1,
+        });
+        setErrors({});
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-4 font-mono" autoComplete="off">
+            {" "}
+            <div
+                className="
+                    rounded-2xl
+                    border
+                    bg-black/25
+                    backdrop-blur-sm
+                    px-3 py-3
+                    sm:px-4 sm:py-4
+                    pb-safe
+                "
+                style={{
+                    borderColor: typeAccentBorder,
+                    boxShadow: `0 0 18px ${
+                        formData.type === "entrata" ? "hsl(var(--c-success) / 0.10)" : "hsl(var(--c-danger) / 0.10)"
+                    }`,
+                }}
+            >
+                <div className="flex gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, type: "entrata", category_id: 0 })}
+                        className="
+                              flex-1
+                              flex flex-col items-center justify-center
+                              rounded-xl
+                              border
+                              px-4 py-3
+                              font-mono
+                              uppercase
+                              transition-all duration-200
+                              active:scale-95
+                          "
+                        style={{
+                            borderColor:
+                                formData.type === "entrata"
+                                    ? "hsl(var(--c-success) / 0.55)"
+                                    : "hsl(var(--c-success) / 0.18)",
+                            background:
+                                formData.type === "entrata" ? "hsl(var(--c-success) / 0.12)" : "rgba(255,255,255,0.03)",
+                            color:
+                                formData.type === "entrata" ? "hsl(var(--c-success))" : "hsl(var(--c-success) / 0.55)",
+                            boxShadow:
+                                formData.type === "entrata" ? "0 0 16px hsl(var(--c-success) / 0.18)" : undefined,
+                        }}
+                    >
+                        <span className="text-sm font-bold tracking-[0.12em]">Entrata</span>
+                        <span className="text-[10px] opacity-60 mt-1 tracking-[0.08em]">ricorrenza in entrata</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, type: "spesa", category_id: 0 })}
+                        className="
+                              flex-1
+                              flex flex-col items-center justify-center
+                              rounded-xl
+                              border
+                              px-4 py-3
+                              font-mono
+                              uppercase
+                              transition-all duration-200
+                              active:scale-95
+                          "
+                        style={{
+                            borderColor:
+                                formData.type === "spesa"
+                                    ? "hsl(var(--c-danger) / 0.55)"
+                                    : "hsl(var(--c-danger) / 0.18)",
+                            background:
+                                formData.type === "spesa" ? "hsl(var(--c-danger) / 0.12)" : "rgba(255,255,255,0.03)",
+                            color: formData.type === "spesa" ? "hsl(var(--c-danger))" : "hsl(var(--c-danger) / 0.55)",
+                            boxShadow: formData.type === "spesa" ? "0 0 16px hsl(var(--c-danger) / 0.18)" : undefined,
+                        }}
+                    >
+                        <span className="text-sm font-bold tracking-[0.12em]">Spesa</span>
+                        <span className="text-[10px] opacity-60 mt-1 tracking-[0.08em]">ricorrenza in uscita</span>
+                    </button>
+                </div>
+
+                <div className="relative mt-2 md:mt-4">
+                    <label
+                        htmlFor="ricorrenza-category"
+                        className="
+                          block mb-1
+                          text-[11px]
+                          font-bold
+                          uppercase
+                          tracking-[0.12em]
+                          text-foreground/45
+                      "
+                    >
+                        Categoria
+                    </label>
+
+                    <button
+                        type="button"
+                        id="ricorrenza-category"
+                        onClick={openCategoryPicker}
+                        disabled={loadingCategories}
+                        className="
+                            w-full
+                            flex items-center justify-between
+                            px-3 py-2
+                            rounded-xl
+                            border
+                            bg-black/20
+                            text-sm
+                            text-foreground
+                            transition-all duration-200
+                            focus:ring-2
+                        "
+                        style={{
+                            borderColor: errors.category_id ? "hsl(var(--c-danger))" : typeAccentBorder,
+                            boxShadow: `0 0 0 1px ${errors.category_id ? "hsl(var(--c-danger) / 0.35)" : typeAccentBorder}`,
+                        }}
+                    >
+                        <span className={formData.category_id ? "" : "text-muted-foreground"}>
+                            {loadingCategories
+                                ? "Caricamento..."
+                                : formData.category_id
+                                  ? (filteredCategories.find((c) => c.id === formData.category_id)?.name ?? "Categoria")
+                                  : "Seleziona categoria"}
+                        </span>
+                        <span className="opacity-60 text-xs">▼</span>
+                    </button>
+
+                    {errors.category_id && <p className="text-danger text-xs mt-1">{errors.category_id}</p>}
+
+                    {/* Overlay fullscreen + picker centrale */}
+                    {showCategoryPicker && (
+                        <div
+                            className="fixed inset-0 z-[999] bg-black/40 backdrop-blur-md flex items-center justify-center animate-fadeIn"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                closeCategoryPicker();
+                            }}
+                        >
+                            <div
+                                className="
+                                    max-w-md w-[90%]
+                                    max-h-[75vh]
+                                    overflow-auto
+                                    rounded-2xl
+                                    border border-white/10
+                                    bg-black/80
+                                    backdrop-blur-xl
+                                    p-4
+                                    shadow-[0_24px_80px_rgba(0,0,0,0.55)]
+                                "
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <h3
+                                    className="
+                                        text-center mb-3
+                                        font-mono
+                                        text-xs
+                                        font-bold
+                                        uppercase
+                                        tracking-[0.14em]
+                                    "
+                                    style={{ color: typeAccent }}
+                                >
+                                    Seleziona una categoria
+                                </h3>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                    {filteredCategories.map((cat) => {
+                                        const isActive = formData.category_id === cat.id;
+                                        return (
+                                            <button
+                                                key={cat.id}
+                                                type="button"
+                                                style={getCategoryStyle(cat as any, isActive)}
+                                                className={cn(
+                                                    "rounded-xl border px-3 py-3 flex flex-col items-center justify-center gap-2",
+                                                    "transition-all duration-200",
+                                                    isActive
+                                                        ? "scale-[1.03] text-white"
+                                                        : "hover:scale-[1.02] text-muted-foreground hover:text-text",
+                                                )}
+                                                onClick={() => {
+                                                    setFormData({ ...formData, category_id: cat.id });
+                                                    closeCategoryPicker();
+                                                }}
+                                            >
+                                                <div className="flex items-center justify-center text-3xl">
+                                                    {getCategoryIcon(cat as any)}
+                                                </div>
+                                                <span className="text-xs text-center">{cat.name}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                <button
+                                    className="
+                                        mt-4 w-full
+                                        py-2
+                                        rounded-xl
+                                        border border-white/10
+                                        bg-white/5
+                                        font-mono
+                                        text-[11px]
+                                        uppercase
+                                        tracking-[0.08em]
+                                        text-foreground/60
+                                        transition-all duration-200
+                                        hover:bg-white/10
+                                        hover:text-foreground
+                                        active:scale-95
+                                    "
+                                    onClick={closeCategoryPicker}
+                                >
+                                    Chiudi
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="mt-2 md:mt-4">
+                    <label
+                        htmlFor="ricorrenza-nome"
+                        className="
+                          block mb-1
+                          text-[11px]
+                          font-bold
+                          uppercase
+                          tracking-[0.12em]
+                          text-foreground/45
+                      "
+                    >
+                        Nome ricorrenza
+                    </label>
+                    <Input
+                        id="ricorrenza-nome"
+                        name="nome"
+                        type="text"
+                        placeholder="Nome ricorrenza"
+                        value={formData.nome}
+                        onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+                        className={cn(
+                            `
+                              font-mono
+                              bg-black/20
+                              border
+                              focus:ring-2
+                          `,
+                            errors.nome ? "border-danger" : "",
+                        )}
+                        style={{
+                            borderColor: errors.nome ? "hsl(var(--c-danger))" : typeAccentBorder,
+                            boxShadow: `0 0 0 1px ${errors.nome ? "hsl(var(--c-danger) / 0.35)" : typeAccentBorder}`,
+                        }}
+                        autoComplete="off"
+                    />
+                    {errors.nome && <p className="text-danger text-xs mt-1">{errors.nome}</p>}
+                </div>
+
+                <div className="mt-2 md:mt-4">
+                    {/* Label sopra — stile uguale a Categoria e Descrizione */}
+                    <label
+                        htmlFor="ricorrenza-importo"
+                        className="
+                            block mb-1
+                            text-[11px]
+                            font-bold
+                            uppercase
+                            tracking-[0.12em]
+                            text-foreground/45
+                        "
+                    >
+                        Importo
+                    </label>
+
+                    {/* Input + reset sulla stessa riga */}
+                    <div className="flex items-center gap-2">
+                        <Input
+                            id="ricorrenza-importo"
+                            name="importo"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="€"
+                            value={String(formData.importo === 0 ? "" : formData.importo)}
+                            onChange={(e) => {
+                                const v = e.target.value;
+                                if (!/^[0-9.,]*$/.test(v)) return;
+                                setFormData((p) => ({ ...p, importo: v as any }));
+                            }}
+                            onBlur={() => {
+                                const n = parseAmount(formData.importo as any);
+                                setFormData((p) => ({
+                                    ...p,
+                                    importo: clampMin(roundTo(n, AMOUNT_DECIMALS), AMOUNT_MIN),
+                                }));
+                            }}
+                            className={cn(
+                                `
+                                flex-1
+                                min-w-0
+                                text-center
+                                font-mono
+                                font-bold
+                                tracking-wide
+                                bg-black/20
+                                border
+                                focus:ring-2
+                                !text-2xl sm:!text-3xl
+                                `,
+                                errors.importo ? "border-danger" : "",
+                            )}
+                            style={{
+                                borderColor: errors.importo ? "hsl(var(--c-danger))" : typeAccentBorder,
+                                boxShadow: `0 0 0 1px ${errors.importo ? "hsl(var(--c-danger) / 0.35)" : typeAccentBorder}`,
+                            }}
+                        />
+
+                        <button
+                            type="button"
+                            onClick={handleResetImporto}
+                            aria-label="Reset importo"
+                            className={cn(
+                                "group flex items-center justify-center h-9 w-9 rounded-full border transition-all duration-300 shrink-0",
+                                isResetImportoAnimating
+                                    ? "border-yellow-400 bg-yellow-400/20 shadow-[0_0_16px_rgba(250,204,21,0.55)]"
+                                    : "border-border hover:border-yellow-400/60 hover:shadow-[0_0_10px_rgba(250,204,21,0.25)]",
+                            )}
+                        >
+                            <FiRotateCcw
+                                size={16}
+                                strokeWidth={2}
+                                className={cn(
+                                    "transition-transform",
+                                    isResetImportoAnimating ? "animate-spin-slow" : "group-hover:rotate-[-20deg]",
+                                )}
+                            />
+                        </button>
+                    </div>
+
+                    {/* Riga 2: steppers +/step/− affiancati */}
+                    <div className="mt-2 flex items-stretch justify-between gap-1 sm:gap-2">
+                        {[
+                            { delta: 10,   label: "10 €",   ariaP: "Aumenta di 10",   ariaM: "Diminuisci di 10"   },
+                            { delta: 1,    label: "1 €",    ariaP: "Aumenta di 1",    ariaM: "Diminuisci di 1"    },
+                            { delta: 0.1,  label: "0.1 €",  ariaP: "Aumenta di 0.1",  ariaM: "Diminuisci di 0.1"  },
+                            { delta: 0.01, label: "0.01 €", ariaP: "Aumenta di 0.01", ariaM: "Diminuisci di 0.01" },
+                        ].map(({ delta, label, ariaP, ariaM }) => (
+                            <div key={label} className="flex-1 flex flex-col items-center gap-1">
+                                <AmountStepButton
+                                    position="top"
+                                    ariaLabel={ariaP}
+                                    onClick={() => applyAmountDelta(delta)}
+                                    disabled={loading}
+                                    accent={typeAccent}
+                                    soft={typeAccentSoft}
+                                    border={typeAccentBorder}
+                                >
+                                    +
+                                </AmountStepButton>
+
+                                <div
+                                    className="
+                                        w-full flex items-center justify-center
+                                        px-1 py-0.5
+                                        text-[10px] font-semibold
+                                        border border-yellow-400/40
+                                        text-yellow-400
+                                        bg-yellow-400/10
+                                        select-none
+                                    "
+                                    aria-hidden="true"
+                                >
+                                    {label}
+                                </div>
+
+                                <AmountStepButton
+                                    position="bottom"
+                                    ariaLabel={ariaM}
+                                    onClick={() => applyAmountDelta(-delta)}
+                                    disabled={loading}
+                                    accent={typeAccent}
+                                    soft={typeAccentSoft}
+                                    border={typeAccentBorder}
+                                >
+                                    −
+                                </AmountStepButton>
+                            </div>
+                        ))}
+                    </div>
+
+                    {errors.importo && <p className="text-danger text-xs mt-1">{errors.importo}</p>}
+
+                    <div className="mt-2 flex flex-wrap gap-2 items-center justify-center">
+                        {QUICK_AMOUNTS.map((v) => {
+                            const isActive = Number(formData.importo) === v;
+                            return (
+                                <button
+                                    key={v}
+                                    type="button"
+                                    className="
+                                        px-2.5 py-1
+                                        rounded-full
+                                        border
+                                        font-mono
+                                        text-xs
+                                        font-medium
+                                        transition-all duration-200
+                                        active:scale-95
+                                    "
+                                    style={{
+                                        borderColor: isActive ? typeAccentBorder : "rgba(255,255,255,0.10)",
+                                        background: isActive ? typeAccentSoft : "rgba(255,255,255,0.04)",
+                                        color: isActive ? typeAccent : "hsl(var(--c-foreground) / 0.55)",
+                                        boxShadow: isActive
+                                            ? `0 0 10px ${
+                                                  formData.type === "entrata"
+                                                      ? "hsl(var(--c-success) / 0.18)"
+                                                      : "hsl(var(--c-danger) / 0.18)"
+                                              }`
+                                            : undefined,
+                                    }}
+                                    onClick={() => setFormData({ ...formData, importo: v })}
+                                    disabled={loading}
+                                >
+                                    € {v}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="mt-2 md:mt-4">
+                    <label
+                        className="
+            block mb-1
+            text-[11px]
+            font-bold
+            uppercase
+            tracking-[0.12em]
+            text-foreground/45
+        "
+                    >
+                        Frequenza
+                    </label>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(
+                            [
+                                { value: "daily", label: "Giornaliera" },
+                                { value: "weekly", label: "Settimanale" },
+                                { value: "monthly", label: "Mensile" },
+                                { value: "annually", label: "Annuale" },
+                            ] as const
+                        ).map(({ value, label }) => {
+                            const isActive = formData.frequenza === value;
+
+                            return (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => setFormData({ ...formData, frequenza: value })}
+                                    className="
+                        flex items-center justify-center
+                        rounded-xl
+                        border
+                        px-3 py-2.5
+                        font-mono
+                        text-[11px]
+                        font-bold
+                        uppercase
+                        tracking-[0.08em]
+                        transition-all duration-200
+                        active:scale-95
+                    "
+                                    style={{
+                                        borderColor: isActive ? typeAccentBorder : "rgba(255,255,255,0.10)",
+                                        background: isActive ? typeAccentSoft : "rgba(255,255,255,0.04)",
+                                        color: isActive ? typeAccent : "hsl(var(--c-foreground) / 0.55)",
+                                        boxShadow: isActive
+                                            ? `0 0 12px ${
+                                                  formData.type === "entrata"
+                                                      ? "hsl(var(--c-success) / 0.18)"
+                                                      : "hsl(var(--c-danger) / 0.18)"
+                                              }`
+                                            : undefined,
+                                    }}
+                                >
+                                    {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="mt-2 md:mt-4">
+                    <label
+                        htmlFor="ricorrenza-prossima"
+                        className="
+                            block mb-1
+                            text-[11px]
+                            font-bold
+                            uppercase
+                            tracking-[0.12em]
+                            text-foreground/45
+                        "
+                    >
+                        Data prossima
+                    </label>
+
+                    {/* Input + reset sulla stessa riga */}
+                    <div className="flex items-center gap-2">
+                        <Input
+                            id="ricorrenza-prossima"
+                            name="prossima"
+                            type="date"
+                            value={formData.prossima}
+                            onChange={(e) => setFormData({ ...formData, prossima: e.target.value })}
+                            className={cn(
+                                `
+                                flex-1
+                                min-w-0
+                                text-center
+                                font-mono
+                                bg-black/20
+                                border
+                                focus:ring-2
+                            `,
+                                errors.prossima ? "border-danger" : "",
+                            )}
+                            style={{
+                                borderColor: errors.prossima ? "hsl(var(--c-danger))" : typeAccentBorder,
+                                boxShadow: `0 0 0 1px ${
+                                    errors.prossima ? "hsl(var(--c-danger) / 0.35)" : typeAccentBorder
+                                }`,
+                            }}
+                        />
+
+                        <button
+                            type="button"
+                            onClick={handleResetData}
+                            aria-label="Reset data"
+                            className={cn(
+                                "group flex items-center justify-center h-9 w-9 rounded-full border transition-all duration-300 shrink-0",
+                                isResetDataAnimating
+                                    ? "border-yellow-400 bg-yellow-400/20 shadow-[0_0_16px_rgba(250,204,21,0.55)]"
+                                    : "border-border hover:border-yellow-400/60 hover:shadow-[0_0_10px_rgba(250,204,21,0.25)]",
+                            )}
+                        >
+                            <FiRotateCcw
+                                size={16}
+                                strokeWidth={2}
+                                className={cn(
+                                    "transition-transform",
+                                    isResetDataAnimating ? "animate-spin-slow" : "group-hover:rotate-[-20deg]",
+                                )}
+                            />
+                        </button>
+                    </div>
+                    {errors.prossima && <p className="text-danger text-xs mt-1">{errors.prossima}</p>}
+
+                    <div className="mt-2 grid grid-cols-4 gap-2">
+                        {[
+                            { label: "Oggi", date: toISODate(d0), ddmm: formatDDMM(d0) },
+                            { label: "Domani", date: toISODate(d1), ddmm: formatDDMM(d1) },
+                            { label: "+7 gg", date: toISODate(d7), ddmm: formatDDMM(d7) },
+                            { label: "+30 gg", date: toISODate(d30), ddmm: formatDDMM(d30) },
+                        ].map((item) => {
+                            const active = formData.prossima === item.date;
+                            return (
+                                <button
+                                    key={item.label}
+                                    type="button"
+                                    className="
+                                        px-1 py-2 sm:py-3
+                                        rounded-2xl
+                                        border
+                                        font-mono
+                                        text-xs sm:text-sm
+                                        transition-all duration-200
+                                        flex flex-col items-center
+                                        active:scale-95
+                                    "
+                                    style={{
+                                        borderColor: active ? typeAccentBorder : "rgba(255,255,255,0.10)",
+                                        background: active ? typeAccentSoft : "rgba(255,255,255,0.04)",
+                                        color: active ? typeAccent : "hsl(var(--c-foreground) / 0.55)",
+                                        boxShadow: active
+                                            ? `0 0 12px ${
+                                                  formData.type === "entrata"
+                                                      ? "hsl(var(--c-success) / 0.18)"
+                                                      : "hsl(var(--c-danger) / 0.18)"
+                                              }`
+                                            : undefined,
+                                    }}
+                                    onClick={() => setFormData((p) => ({ ...p, prossima: item.date }))}
+                                    disabled={loading}
+                                >
+                                    <span className="block leading-tight">{item.label}</span>
+                                    <span className="block text-[11px] opacity-70 leading-tight mt-0.5">
+                                        {item.ddmm}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                <div className="mt-4">
+                    <div className="flex gap-3 lg:gap-6">
+                        <div className="flex-1 min-w-0">
+                            <label
+                                htmlFor="ricorrenza-notes"
+                                className="
+                                  block mb-1
+                                  text-[11px]
+                                  font-bold
+                                  uppercase
+                                  tracking-[0.12em]
+                                  text-foreground/45
+                              "
+                            >
+                                Note (opzionale)
+                            </label>
+                            <Textarea
+                                id="ricorrenza-notes"
+                                name="notes"
+                                placeholder="Note (opzionale)"
+                                value={formData.notes || ""}
+                                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                                className="
+                                    min-h-[120px]
+                                    lg:min-h-[140px]
+                                    break-words
+                                    whitespace-pre-wrap
+                                    font-mono
+                                    bg-black/20
+                                    border
+                                    focus:ring-2
+                                    placeholder:text-foreground/30
+                                "
+                                style={{
+                                    borderColor: typeAccentBorder,
+                                    boxShadow: `0 0 0 1px ${typeAccentBorder}`,
+                                }}
+                            />
+                        </div>
+
+                        <div className="w-[140px] sm:w-[170px] lg:w-[220px] flex flex-col gap-2 items-center justify-center">
+                            <button
+                                type="submit"
+                                className="
+                                    w-full
+                                    rounded-xl
+                                    border
+                                    py-2
+                                    font-mono
+                                    text-[11px]
+                                    font-bold
+                                    uppercase
+                                    tracking-[0.08em]
+                                    transition-all duration-200
+                                    active:scale-95
+                                    focus:ring-2
+                                    flex items-center justify-center
+                                "
+                                style={{
+                                    background: typeAccentSoft,
+                                    borderColor: typeAccentBorder,
+                                    color: typeAccent,
+                                    boxShadow: `0 0 16px ${
+                                        formData.type === "entrata"
+                                            ? "hsl(var(--c-success) / 0.20)"
+                                            : "hsl(var(--c-danger) / 0.20)"
+                                    }`,
+                                }}
+                                disabled={loading}
+                            >
+                                {loading
+                                    ? "Salvataggio..."
+                                    : initialValues && initialValues.nome
+                                      ? "Salva modifiche"
+                                      : "Crea ricorrenza"}
+                            </button>
+
+                            <button
+                                type="button"
+                                className="
+                                    w-full
+                                    rounded-xl
+                                    border border-white/10
+                                    bg-white/5
+                                    py-2
+                                    font-mono
+                                    text-[11px]
+                                    font-bold
+                                    uppercase
+                                    tracking-[0.08em]
+                                    text-foreground/60
+                                    transition-all duration-200
+                                    hover:bg-white/10
+                                    hover:text-foreground
+                                    active:scale-95
+                                    flex items-center justify-center
+                                "
+                                onClick={onCancel}
+                                disabled={loading}
+                            >
+                                Annulla
+                            </button>
+
+                            {/* Reset — solo edit mode */}
+                            {!!initialValues && (
+                                <button
+                                    type="button"
+                                    className="
+                                          w-full
+                                          rounded-xl
+                                          border border-yellow-400/35
+                                          bg-yellow-400/10
+                                          py-2
+                                          font-mono
+                                          text-[11px]
+                                          font-bold
+                                          uppercase
+                                          tracking-[0.08em]
+                                          text-yellow-400
+                                          transition-all duration-200
+                                          hover:bg-yellow-400/15
+                                          hover:shadow-[0_0_14px_rgba(250,204,21,0.20)]
+                                          active:scale-95
+                                          flex items-center justify-center gap-1
+                                      "
+                                    onClick={handleReset}
+                                    disabled={loading}
+                                    title="Ripristina i valori originali"
+                                >
+                                    <FiRotateCcw size={15} />
+                                    Reset
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    );
+}

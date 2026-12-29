@@ -1,0 +1,138 @@
+"use client";
+
+import { useState } from "react";
+import { useTransactions } from "@/context/TransactionsContext";
+import { useRicorrenze } from "@/context/RicorrenzeContext";
+import CalendarGrid from "./components/CalendarGrid";
+import CalendarGridSkeleton from "./components/skeleton/CalendarGridSkeleton";
+import NewTransactionButton from "../newTransaction/NewTransactionButton";
+import DayTransactionsModal from "@/app/components/modal/DayTransactionsModal";
+import MonthCategoriesCard from "./components/MonthCategoriesCard";
+import MonthTransactionsCard from "./components/MonthTransactionsCard";
+import { Transaction } from "@/types";
+import type { Ricorrenza } from "@/types/models/ricorrenza";
+
+export default function PanoramicaPage() {
+    const { transactions, loading } = useTransactions();
+    const { ricorrenze } = useRicorrenze();
+    const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+    const [selectedTx, setSelectedTx] = useState<Transaction[]>([]);
+    const [selectedRicorrenze, setSelectedRicorrenze] = useState<Ricorrenza[]>([]);
+    const [viewMonth, setViewMonth] = useState(new Date().getMonth());
+    const [viewYear, setViewYear] = useState(new Date().getFullYear());
+
+    const handleDayClick = (date: Date, tx: Transaction[], ric: Ricorrenza[] = []) => {
+        setSelectedDate(date);
+        setSelectedTx(tx);
+        setSelectedRicorrenze(ric);
+    };
+
+    const handleMonthChange = (month: number, year: number) => {
+        setViewMonth(month);
+        setViewYear(year);
+    };
+
+    return (
+        <div className="space-y-2">
+            <div
+                className="
+                    relative
+                    rounded-lg
+                    border border-primary/20
+                    bg-black/55
+                    backdrop-blur-xl
+                    px-2 py-1 md:p-2
+                    shadow-[0_6px_18px_rgba(0,0,0,0.2)]
+                    overflow-hidden
+                    animate-fade-in
+                "
+            >
+                {" "}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <svg
+                        className="w-[64px] h-[64px] md:w-[80px] md:h-[80px] text-[hsl(var(--c-secondary))] opacity-5"
+                        style={{ filter: "blur(2px)" }}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                    >
+                        <rect x="2" y="6" width="20" height="12" rx="3" fill="currentColor" />
+                    </svg>
+                </div>
+                <div className="relative z-10 space-y-2">
+                    <div className="flex items-center justify-between md:justify-center md:flex-col md:gap-2">
+                        <h1
+                            className="
+                              flex items-center gap-2
+                              font-mono
+                              text-base md:text-xl
+                              font-extrabold
+                              uppercase
+                              tracking-[0.14em]
+                              text-primary
+                              drop-shadow-[0_0_14px_hsl(var(--c-primary)/0.35)]
+                          "
+                        >
+                            {" "}
+                            <span className="inline-block w-4 h-4 md:w-5 md:h-5 text-primary">
+                                {" "}
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    className="w-full h-full"
+                                    stroke="currentColor"
+                                    strokeWidth={2}
+                                >
+                                    <rect x="3" y="4" width="18" height="16" rx="3" />
+                                    <path d="M3 10h18" />
+                                    <path d="M8 2v4" />
+                                    <path d="M16 2v4" />
+                                </svg>
+                            </span>
+                            <span>Panoramica</span>
+                        </h1>
+
+                        <div className="md:mt-2">
+                            <NewTransactionButton />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {loading ? (
+                <CalendarGridSkeleton />
+            ) : (
+                <CalendarGrid
+                    transactions={transactions}
+                    onDayClick={handleDayClick}
+                    viewMonth={viewMonth}
+                    viewYear={viewYear}
+                    onMonthChange={handleMonthChange}
+                    ricorrenze={ricorrenze}
+                />
+            )}
+
+            {!loading && (
+                <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <MonthCategoriesCard
+                        transactions={transactions}
+                        viewMonth={viewMonth}
+                        viewYear={viewYear}
+                    />
+                    <MonthTransactionsCard
+                        transactions={transactions}
+                        viewMonth={viewMonth}
+                        viewYear={viewYear}
+                    />
+                </div>
+            )}
+
+            <DayTransactionsModal
+                open={selectedDate !== null}
+                onClose={() => setSelectedDate(null)}
+                date={selectedDate || new Date()}
+                transactions={selectedTx}
+                ricorrenze={selectedRicorrenze}
+            />
+        </div>
+    );
+}

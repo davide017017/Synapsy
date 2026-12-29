@@ -1,0 +1,44 @@
+<?php
+
+namespace Modules\Categories\Policies;
+
+use Modules\Categories\Models\Category;
+use Modules\User\Models\User;
+
+class CategoryPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    public function view(User $user, Category $category): bool
+    {
+        return $user->id === $category->user_id;
+    }
+
+    public function create(User $user): bool
+    {
+        return true;
+    }
+
+    public function update(User $user, Category $category): bool
+    {
+        return $user->id === $category->user_id;
+    }
+
+    public function delete(User $user, Category $category): bool
+    {
+        return $user->id === $category->user_id;
+    }
+
+    public function restore(User $user, Category $category): bool
+    {
+        return false;
+    }
+
+    public function forceDelete(User $user, Category $category): bool
+    {
+        return false;
+    }
+}
