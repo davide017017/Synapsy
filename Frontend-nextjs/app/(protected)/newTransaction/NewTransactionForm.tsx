@@ -11,6 +11,7 @@ import { Input } from "@/app/components/ui/Input";
 import { Textarea } from "@/app/components/ui/Textarea";
 import type { IconType } from "react-icons";
 import { getIconComponent } from "@/utils/categoryOptions";
+import CategoryIconBox from "@/app/components/ui/CategoryIconBox";
 import { toDateInputValue } from "@/utils/date";
 import { eur } from "@/utils/formatCurrency";
 import { FiClock, FiRotateCcw } from "react-icons/fi";
@@ -139,6 +140,12 @@ export default function NewTransactionForm({
 
     const openCategoryPicker = () => onCategoryPickerOpenChange?.(true);
     const closeCategoryPicker = () => onCategoryPickerOpenChange?.(false);
+
+    // Alla chiusura dell'elenco (scelta, Esc, tocco fuori) il focus torna sul campo
+    useEffect(() => {
+        if (!showCategoryPicker) return;
+        return () => document.getElementById("transaction-category")?.focus({ preventScroll: true });
+    }, [showCategoryPicker]);
 
     const QUICK_AMOUNTS = [4.8, 20, 50, 100];
 
@@ -341,6 +348,7 @@ export default function NewTransactionForm({
                 .sort((a, b) => (categoryUsageCount[b.id] ?? 0) - (categoryUsageCount[a.id] ?? 0)),
         [categories, formData.type, categoryUsageCount],
     );
+    const selectedCategory = filteredCategories.find((c) => c.id === formData.category_id);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -595,7 +603,7 @@ export default function NewTransactionForm({
                         className="
                           w-full
                           flex items-center justify-between
-                          px-3 py-2
+                          h-[38px] px-3
                           rounded-xl
                           border
                           bg-black/20
@@ -611,12 +619,22 @@ export default function NewTransactionForm({
                             }`,
                         }}
                     >
-                        <span className={formData.category_id ? "" : "text-muted-foreground"}>
-                            {loadingCategories
-                                ? "Caricamento..."
-                                : formData.category_id
-                                  ? (filteredCategories.find((c) => c.id === formData.category_id)?.name ?? "Categoria")
-                                  : "Seleziona categoria"}
+                        <span
+                            className={cn(
+                                "flex min-w-0 items-center gap-2",
+                                !formData.category_id && "text-muted-foreground",
+                            )}
+                        >
+                            {!loadingCategories && selectedCategory && (
+                                <CategoryIconBox category={selectedCategory} size={28} />
+                            )}
+                            <span className="truncate">
+                                {loadingCategories
+                                    ? "Caricamento..."
+                                    : formData.category_id
+                                      ? (selectedCategory?.name ?? "Categoria")
+                                      : "Seleziona categoria"}
+                            </span>
                         </span>
                         <span className="opacity-60 text-xs">▼</span>
                     </button>
@@ -693,9 +711,7 @@ export default function NewTransactionForm({
                                                     closeCategoryPicker(); // chiude SOLO picker
                                                 }}
                                             >
-                                                <div className="flex items-center justify-center text-3xl">
-                                                    {getCategoryIcon(cat as any)}
-                                                </div>
+                                                <CategoryIconBox category={cat} size={36} />
                                                 <span className="text-xs text-center">{cat.name}</span>
 
                                                 {(categoryUsageCount[cat.id] ?? 0) > 0 && (

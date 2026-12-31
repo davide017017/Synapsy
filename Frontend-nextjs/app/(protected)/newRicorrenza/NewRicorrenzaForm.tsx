@@ -10,17 +10,10 @@ import { Input } from "@/app/components/ui/Input";
 import { Textarea } from "@/app/components/ui/Textarea";
 import { FiRotateCcw } from "react-icons/fi";
 import { AmountStepButton } from "@/app/components/ui/AmountStepButton";
-import type { IconType } from "react-icons";
-import { getIconComponent } from "@/utils/categoryOptions";
+import CategoryIconBox from "@/app/components/ui/CategoryIconBox";
 
 function cn(...classes: Array<string | false | null | undefined>) {
     return classes.filter(Boolean).join(" ");
-}
-
-function getCategoryIcon(cat: { icon?: string; type: "entrata" | "spesa" }) {
-    const Icon = getIconComponent(cat.icon as any) as IconType;
-    if (!cat.icon) return <span className="text-2xl">{cat.type === "entrata" ? "⬆️" : "⬇️"}</span>;
-    return <Icon className="text-3xl" />;
 }
 
 function withAlpha(hex: string | undefined, alphaHex: string) {
@@ -117,6 +110,12 @@ export default function NewRicorrenzaForm({
     const openCategoryPicker = () => onCategoryPickerOpenChange?.(true);
     const closeCategoryPicker = () => onCategoryPickerOpenChange?.(false);
 
+    // Alla chiusura dell'elenco (scelta, Esc, tocco fuori) il focus torna sul campo
+    useEffect(() => {
+        if (!showCategoryPicker) return;
+        return () => document.getElementById("ricorrenza-category")?.focus({ preventScroll: true });
+    }, [showCategoryPicker]);
+
     const [isResetImportoAnimating, setIsResetImportoAnimating] = useState(false);
     const [isResetDataAnimating, setIsResetDataAnimating] = useState(false);
 
@@ -143,6 +142,7 @@ export default function NewRicorrenzaForm({
         () => categories.filter((cat: Category) => cat.type === formData.type),
         [categories, formData.type],
     );
+    const selectedCategory = filteredCategories.find((c) => c.id === formData.category_id);
 
     const d0 = new Date();
     const d1 = new Date();
@@ -314,7 +314,7 @@ export default function NewRicorrenzaForm({
                         className="
                             w-full
                             flex items-center justify-between
-                            px-3 py-2
+                            h-[38px] px-3
                             rounded-xl
                             border
                             bg-black/20
@@ -328,12 +328,22 @@ export default function NewRicorrenzaForm({
                             boxShadow: `0 0 0 1px ${errors.category_id ? "hsl(var(--c-danger) / 0.35)" : typeAccentBorder}`,
                         }}
                     >
-                        <span className={formData.category_id ? "" : "text-muted-foreground"}>
-                            {loadingCategories
-                                ? "Caricamento..."
-                                : formData.category_id
-                                  ? (filteredCategories.find((c) => c.id === formData.category_id)?.name ?? "Categoria")
-                                  : "Seleziona categoria"}
+                        <span
+                            className={cn(
+                                "flex min-w-0 items-center gap-2",
+                                !formData.category_id && "text-muted-foreground",
+                            )}
+                        >
+                            {!loadingCategories && selectedCategory && (
+                                <CategoryIconBox category={selectedCategory} size={28} />
+                            )}
+                            <span className="truncate">
+                                {loadingCategories
+                                    ? "Caricamento..."
+                                    : formData.category_id
+                                      ? (selectedCategory?.name ?? "Categoria")
+                                      : "Seleziona categoria"}
+                            </span>
                         </span>
                         <span className="opacity-60 text-xs">▼</span>
                     </button>
@@ -396,9 +406,7 @@ export default function NewRicorrenzaForm({
                                                     closeCategoryPicker();
                                                 }}
                                             >
-                                                <div className="flex items-center justify-center text-3xl">
-                                                    {getCategoryIcon(cat as any)}
-                                                </div>
+                                                <CategoryIconBox category={cat} size={36} />
                                                 <span className="text-xs text-center">{cat.name}</span>
                                             </button>
                                         );
