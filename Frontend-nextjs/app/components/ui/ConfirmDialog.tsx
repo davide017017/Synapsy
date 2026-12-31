@@ -117,7 +117,7 @@ export default function ConfirmDialog({
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
             <div
                 className={`
                     relative overflow-hidden rounded-3xl shadow-2xl

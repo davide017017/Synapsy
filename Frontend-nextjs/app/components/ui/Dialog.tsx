@@ -1,7 +1,16 @@
 "use client";
 
 import { Dialog as HDialog, Transition } from "@headlessui/react";
-import { Fragment, ReactNode } from "react";
+import { Fragment, ReactNode, useEffect } from "react";
+
+// Conta i Dialog aperti: con modali annidate il blocco cade solo alla chiusura dell'ultima
+let openDialogs = 0;
+
+function setNativePullToRefresh(enabled: boolean) {
+    const value = enabled ? "" : "none";
+    document.documentElement.style.overscrollBehaviorY = value;
+    document.body.style.overscrollBehaviorY = value;
+}
 
 type Props = {
     open: boolean;
@@ -11,6 +20,16 @@ type Props = {
 };
 
 export default function Dialog({ open, onClose, title, children }: Props) {
+    useEffect(() => {
+        if (!open) return;
+        openDialogs++;
+        setNativePullToRefresh(false);
+        return () => {
+            openDialogs--;
+            if (openDialogs === 0) setNativePullToRefresh(true);
+        };
+    }, [open]);
+
     return (
         <Transition appear show={open} as={Fragment}>
             <HDialog

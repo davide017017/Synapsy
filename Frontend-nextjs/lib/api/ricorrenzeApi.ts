@@ -1,5 +1,6 @@
 import { Ricorrenza, RicorrenzaBase } from "@/types/models/ricorrenza";
 import { url } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 
 function frequencyToBackend(freq: string): string {
     switch (freq.toLowerCase()) {
@@ -25,7 +26,7 @@ function frequencyToBackend(freq: string): string {
 }
 
 export async function fetchRicorrenze(token: string): Promise<Ricorrenza[]> {
-    const res = await fetch(url("recurring"), {
+    const res = await apiFetch(url("recurring"), {
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -60,7 +61,7 @@ export async function createRicorrenza(token: string, data: RicorrenzaBase): Pro
         type: data.type, // opzionale, se richiesto
     };
 
-    const res = await fetch(url("recurring"), {
+    const res = await apiFetch(url("recurring"), {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,
@@ -91,7 +92,7 @@ export async function updateRicorrenza(token: string, id: number, data: Ricorren
         type: data.type,
     };
 
-    const res = await fetch(url("recurring", id), {
+    const res = await apiFetch(url("recurring", id), {
         method: "PUT",
         headers: {
             "Content-Type": "application/json",
@@ -105,7 +106,7 @@ export async function updateRicorrenza(token: string, id: number, data: Ricorren
 }
 
 export async function deleteRicorrenza(token: string, ricorrenza: Ricorrenza): Promise<void> {
-    const res = await fetch(url("recurring", ricorrenza.id), {
+    const res = await apiFetch(url("recurring", ricorrenza.id), {
         method: "DELETE",
         headers: {
             Authorization: `Bearer ${token}`,

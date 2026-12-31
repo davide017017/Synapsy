@@ -99,6 +99,8 @@ export default function AvatarPickerModal({ selected, onSelect, onClose }: Avata
         <AnimatePresence onExitComplete={onClose}>
             {show && (
                 <motion.div
+                    role="dialog"
+                    aria-modal="true"
                     className="fixed inset-0 z-50 flex items-center justify-center px-4"
                     style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)" }}
                     initial={{ opacity: 0 }}

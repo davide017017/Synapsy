@@ -1,10 +1,11 @@
 import type { UserType } from "@/types/models/user";
 import { url } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 
 export async function fetchUserProfile(token: string): Promise<UserType> {
     const endpoint = url("profile");
     try {
-        const res = await fetch(endpoint, {
+        const res = await apiFetch(endpoint, {
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${token}`,
@@ -31,7 +32,7 @@ export async function fetchUserProfile(token: string): Promise<UserType> {
 }
 
 export async function updateUserProfile(token: string, payload: Partial<UserType>): Promise<UserType> {
-    const res = await fetch(url("profile"), {
+    const res = await apiFetch(url("profile"), {
         method: "PUT",
         headers: {
             "Content-Type": "application/json",
@@ -46,7 +47,7 @@ export async function updateUserProfile(token: string, payload: Partial<UserType
 }
 
 export async function cancelPendingEmail(token: string): Promise<UserType> {
-    const res = await fetch(`${url("profile")}/pending-email`, {
+    const res = await apiFetch(`${url("profile")}/pending-email`, {
         method: "DELETE",
         headers: {
             "Content-Type": "application/json",
@@ -60,7 +61,7 @@ export async function cancelPendingEmail(token: string): Promise<UserType> {
 }
 
 export async function resendPendingEmail(token: string): Promise<void> {
-    const res = await fetch(`${url("profile")}/pending-email/resend`, {
+    const res = await apiFetch(`${url("profile")}/pending-email/resend`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -73,7 +74,7 @@ export async function resendPendingEmail(token: string): Promise<void> {
 }
 
 export async function deleteUserProfile(token: string, password: string): Promise<void> {
-    const res = await fetch(url("profile"), {
+    const res = await apiFetch(url("profile"), {
         method: "DELETE",
         headers: {
             "Content-Type": "application/json",
@@ -102,7 +103,7 @@ export type ReseedDemoDataResult = {
 };
 
 export async function reseedDemoData(token: string, secret: string): Promise<ReseedDemoDataResult> {
-    const res = await fetch(url("reseedDemoData"), {
+    const res = await apiFetch(url("reseedDemoData"), {
         method: "POST",
         headers: {
             "Content-Type": "application/json",

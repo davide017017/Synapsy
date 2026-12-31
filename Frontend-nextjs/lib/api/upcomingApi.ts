@@ -1,4 +1,5 @@
 import { url } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 import { toNum } from "@/lib/finance";
 
 export interface UpcomingEntry {
@@ -17,7 +18,7 @@ export async function fetchUpcomingPayments(
     limit = 8,
     signal?: AbortSignal,
 ): Promise<UpcomingEntry[]> {
-    const res = await fetch(`${url("financialOverview")}/upcoming?days=${days}&limit=${limit}`, {
+    const res = await apiFetch(`${url("financialOverview")}/upcoming?days=${days}&limit=${limit}`, {
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,

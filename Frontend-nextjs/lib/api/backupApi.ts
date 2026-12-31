@@ -1,4 +1,5 @@
 import { API } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 
 export type BackupFile = {
     filename: string;
@@ -12,7 +13,7 @@ const base = () => API.base;
 export async function createBackup(
     token: string
 ): Promise<{ message: string; filename: string | null; size: number | null }> {
-    const res = await fetch(`${base()}${API.adminBackup}`, {
+    const res = await apiFetch(`${base()}${API.adminBackup}`, {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,
@@ -25,7 +26,7 @@ export async function createBackup(
 }
 
 export async function listBackups(token: string): Promise<BackupFile[]> {
-    const res = await fetch(`${base()}${API.adminBackups}`, {
+    const res = await apiFetch(`${base()}${API.adminBackups}`, {
         headers: {
             Authorization: `Bearer ${token}`,
             Accept: "application/json",
@@ -38,7 +39,7 @@ export async function listBackups(token: string): Promise<BackupFile[]> {
 
 // Scarica il file come blob e attiva il download nel browser tramite <a>.
 export async function downloadBackup(token: string, filename: string): Promise<void> {
-    const res = await fetch(`${base()}${API.adminBackups}/${encodeURIComponent(filename)}/download`, {
+    const res = await apiFetch(`${base()}${API.adminBackups}/${encodeURIComponent(filename)}/download`, {
         headers: {
             Authorization: `Bearer ${token}`,
             Accept: "application/octet-stream, application/json",
@@ -63,7 +64,7 @@ export async function downloadBackup(token: string, filename: string): Promise<v
 }
 
 export async function deleteBackup(token: string, filename: string): Promise<void> {
-    const res = await fetch(`${base()}${API.adminBackups}/${encodeURIComponent(filename)}`, {
+    const res = await apiFetch(`${base()}${API.adminBackups}/${encodeURIComponent(filename)}`, {
         method: "DELETE",
         headers: {
             Authorization: `Bearer ${token}`,

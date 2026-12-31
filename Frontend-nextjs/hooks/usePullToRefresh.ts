@@ -3,6 +3,9 @@ import { useEffect } from "react";
 const PULL_THRESHOLD = 80;
 const INDICATOR_H = 48;
 
+// Il menu mobile resta nel DOM anche da chiuso, con aria-hidden="true"
+export const isModalOpen = () => !!document.querySelector('[role="dialog"]:not([aria-hidden="true"])');
+
 export function usePullToRefresh() {
     useEffect(() => {
         if (!("ontouchstart" in window)) return;
@@ -66,6 +69,8 @@ export function usePullToRefresh() {
         function onTouchStart(e: TouchEvent) {
             // Menu mobile aperto (vedi ProtectedLayoutClient): niente refresh
             if (document.documentElement.dataset.mobileMenu === "open") return;
+            // Modale o form aperti: il reload farebbe perdere i dati inseriti
+            if (isModalOpen()) return;
             if (window.scrollY > 0) return;
             if (hasScrolledAncestor(e.target)) return;
             startY = e.touches[0].clientY;

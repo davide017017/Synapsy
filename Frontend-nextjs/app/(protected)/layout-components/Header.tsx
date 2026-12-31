@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 
-import { signOut } from "next-auth/react";
-import { resetAllProviderCaches } from "@/context/resetCaches";
+import { useSession } from "next-auth/react";
+import { logout } from "@/lib/auth/closeSession";
 import { LogOut, UserCircle } from "lucide-react";
 import BetaBadge from "@/app/components/BetaBadge";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,7 @@ import UserMenu, { UserMenuScrim } from "./UserMenu";
 
 export default function Header() {
     const { user } = useUser();
+    const { data: session } = useSession();
     const router = useRouter();
 
     const username = user?.username;
@@ -31,8 +32,7 @@ export default function Header() {
     }, []);
 
     const handleLogout = async () => {
-        await resetAllProviderCaches();
-        await signOut({ redirect: false });
+        await logout(session?.accessToken);
         router.push("/login");
     };
 

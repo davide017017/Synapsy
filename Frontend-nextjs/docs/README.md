@@ -54,7 +54,8 @@ La creazione di transazioni, ricorrenze e categorie avviene tramite modali, aper
 
 - Il login usa il provider Credentials di NextAuth, che chiama `POST /api/v1/login` del backend.
 - La sessione NextAuth usa la strategia JWT e conserva il token del backend.
-- Il token viene rinnovato automaticamente tramite `POST /api/v1/refresh-token` prima della scadenza.
+- Il token non viene sostituito: `GET /api/v1/me` ne verifica la validità alla lettura della sessione (al massimo ogni 10 minuti) e dopo un 401 delle chiamate dati. Solo un 401 di `/me` porta al login.
+- "Esci" revoca il token corrente con `POST /api/v1/logout`, poi chiude la sessione NextAuth.
 - Le pagine sotto `(protected)` richiedono una sessione valida; senza sessione si viene reindirizzati a `/login`.
 - Per l'utente demo i controlli di modifica (tema, avatar, eliminazione account) sono disabilitati.
 - Pulsante e modale di registrazione compaiono solo con `NEXT_PUBLIC_REGISTRATION_ENABLED=true` (vedi `lib/featureFlags.ts`).

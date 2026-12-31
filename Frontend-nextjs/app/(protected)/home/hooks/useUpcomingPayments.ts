@@ -4,7 +4,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { fetchUpcomingPayments, UpcomingEntry } from "@/lib/api/upcomingApi";
 
 export function useUpcomingPayments(days = 30, limit = 8) {
@@ -26,10 +26,6 @@ export function useUpcomingPayments(days = 30, limit = 8) {
             .then(setEntries)
             .catch((e: any) => {
                 if (e?.name === "AbortError") return;
-                if (e?.message === "Unauthorized") {
-                    signOut({ callbackUrl: "/login" });
-                    return;
-                }
                 setError(e?.message || "Errore caricamento prossimi pagamenti");
             })
             .finally(() => setLoading(false));

@@ -31,7 +31,8 @@ export default function Providers({ children }: { children: ReactNode }) {
                     },
                 }}
             />
-            <SessionProvider>
+            {/* Niente rilettura al ritorno in primo piano: senza rete next-auth azzererebbe la sessione */}
+            <SessionProvider refetchOnWindowFocus={false}>
                 <UserProvider>
                     <ThemeContextProvider>{children}</ThemeContextProvider>
                 </UserProvider>

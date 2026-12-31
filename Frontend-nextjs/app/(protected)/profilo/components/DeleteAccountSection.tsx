@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Dialog from "@/app/components/ui/Dialog";
+import { logout } from "@/lib/auth/closeSession";
 import ModalLayout from "@/app/components/ui/ModalLayout";
 import { Input } from "@/app/components/ui/Input";
 import { deleteUserProfile } from "@/lib/api/userApi";
@@ -25,6 +26,7 @@ export default function DeleteAccountSection() {
         try {
             await deleteUserProfile(session.accessToken as string, password);
             toast.success("Profilo disattivato. Potrai recuperarlo entro 30 giorni.");
+            await logout(session.accessToken);
             router.replace("/login");
         } catch (e: any) {
             toast.error(e.message || "Errore eliminazione profilo");

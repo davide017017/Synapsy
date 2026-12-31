@@ -1,10 +1,11 @@
 import type { Transaction } from "@/types/models/transaction";
 import { url } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 import { toNum } from "@/lib/finance";
 
 // Fetch: lista transazioni (normalizza amount, NON toISOString su date)
 export async function fetchTransactions(token: string, signal?: AbortSignal): Promise<Transaction[]> {
-    const res = await fetch(`${url("financialOverview")}?sort_by=date&sort_direction=desc`, {
+    const res = await apiFetch(`${url("financialOverview")}?sort_by=date&sort_direction=desc`, {
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -52,7 +53,7 @@ export async function createTransaction(
         notes: (transaction as any).notes,
     };
 
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,
@@ -82,7 +83,7 @@ export async function updateTransaction(token: string, transaction: Transaction)
         category_id: transaction.category?.id ?? (transaction as any).category_id,
     };
 
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
         method: "PUT",
         headers: {
             "Content-Type": "application/json",
@@ -102,7 +103,7 @@ export async function deleteTransaction(token: string, transaction: Transaction)
 
     const endpoint = type === "entrata" ? url("entrate", transaction.id) : url("spese", transaction.id);
 
-    const res = await fetch(endpoint, {
+    const res = await apiFetch(endpoint, {
         method: "DELETE",
         headers: {
             Authorization: `Bearer ${token}`,
@@ -124,7 +125,7 @@ export async function softMoveTransaction(
     if (!typeOld) throw new Error("Tipo transazione originale non riconosciuto");
 
     const deleteEndpoint = typeOld === "entrata" ? url("entrate", original.id) : url("spese", original.id);
-    const resDelete = await fetch(deleteEndpoint, {
+    const resDelete = await apiFetch(deleteEndpoint, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     });
@@ -143,7 +144,7 @@ export async function softMoveTransaction(
         notes: (formData as any).notes,
     };
 
-    const resCreate = await fetch(createEndpoint, {
+    const resCreate = await apiFetch(createEndpoint, {
         method: "POST",
         headers: {
             Authorization: `Bearer ${token}`,

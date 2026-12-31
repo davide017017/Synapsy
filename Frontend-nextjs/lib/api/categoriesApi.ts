@@ -1,8 +1,9 @@
 import { Category, CategoryBase } from "@/types/models/category";
 import { url } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
 
 export async function getAllCategories(token: string): Promise<Category[]> {
-    const res = await fetch(url("categories"), {
+    const res = await apiFetch(url("categories"), {
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -15,7 +16,7 @@ export async function getAllCategories(token: string): Promise<Category[]> {
 }
 
 export async function createCategory(token: string, payload: CategoryBase): Promise<Category> {
-    const res = await fetch(url("categories"), {
+    const res = await apiFetch(url("categories"), {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -28,7 +29,7 @@ export async function createCategory(token: string, payload: CategoryBase): Prom
 }
 
 export async function updateCategory(token: string, id: number, data: CategoryBase): Promise<Category> {
-    const res = await fetch(url("categories", id), {
+    const res = await apiFetch(url("categories", id), {
         method: "PUT",
         headers: {
             "Content-Type": "application/json",
@@ -41,7 +42,7 @@ export async function updateCategory(token: string, id: number, data: CategoryBa
 }
 
 export async function deleteCategory(token: string, categoryId: number): Promise<boolean> {
-    const res = await fetch(url("categories", categoryId), {
+    const res = await apiFetch(url("categories", categoryId), {
         method: "DELETE",
         headers: {
             Authorization: `Bearer ${token}`,
@@ -52,7 +53,7 @@ export async function deleteCategory(token: string, categoryId: number): Promise
 }
 
 export async function moveEntrateToCategory(token: string, oldCategoryId: number, newCategoryId: number) {
-    const res = await fetch(`${url("entrate")}/move-category`, {
+    const res = await apiFetch(`${url("entrate")}/move-category`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ oldCategoryId, newCategoryId }),
@@ -62,7 +63,7 @@ export async function moveEntrateToCategory(token: string, oldCategoryId: number
 }
 
 export async function moveSpeseToCategory(token: string, oldCategoryId: number, newCategoryId: number) {
-    const res = await fetch(`${url("spese")}/move-category`, {
+    const res = await apiFetch(`${url("spese")}/move-category`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ oldCategoryId, newCategoryId }),
@@ -72,7 +73,7 @@ export async function moveSpeseToCategory(token: string, oldCategoryId: number, 
 }
 
 export async function moveRecurringToCategory(token: string, oldCategoryId: number, newCategoryId: number) {
-    const res = await fetch(`${url("recurring")}/move-category`, {
+    const res = await apiFetch(`${url("recurring")}/move-category`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ oldCategoryId, newCategoryId }),

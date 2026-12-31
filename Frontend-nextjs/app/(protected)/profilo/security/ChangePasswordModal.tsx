@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSession } from "next-auth/react";
 import { handleChangePassword } from "@/lib/auth/handleChangePassword";
 import { validatePassword, passwordStrength } from "@/lib/auth/passwordRules";
 import s from "@/app/(auth)/login/login.module.css";
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function ChangePasswordModal({ isOpen, onClose, onSuccess }: Props) {
+    const { data: session } = useSession();
     const [current, setCurrent] = useState("");
     const [password, setPassword] = useState("");
     const [confirm, setConfirm] = useState("");
@@ -35,10 +37,10 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess }: Prop
         setError(null);
         setLoading(true);
         try {
-            const { success, message } = await handleChangePassword({
-                currentPassword: current,
-                newPassword: password,
-            });
+            const { success, message } = await handleChangePassword(
+                { currentPassword: current, newPassword: password },
+                session?.accessToken,
+            );
             if (success) {
                 setSubmitted(true);
                 setTimeout(() => {

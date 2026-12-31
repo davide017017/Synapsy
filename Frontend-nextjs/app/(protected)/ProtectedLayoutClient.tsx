@@ -2,17 +2,19 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Sidebar from "./layout-components/Sidebar";
 import MobileMenu, { MobileMenuButton } from "./layout-components/MobileMenu";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import Header from "./layout-components/Header";
 import BottomNav from "./layout-components/BottomNav";
 import { useSidebar } from "@/context/SidebarContext";
-import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { isModalOpen, usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useUser } from "@/context/UserContext";
 import SplashScreen from "@/app/components/SplashScreen";
 import { API } from "@/lib/api/endpoints";
+import { apiFetch } from "@/lib/api/http";
+import { closeExpiredSession } from "@/lib/auth/closeSession";
 
 const DEPTH_MS = 600;
 const DEPTH_EASE = "cubic-bezier(.7,0,.2,1)";
@@ -84,11 +86,39 @@ export default function ProtectedLayoutClient({ children }: { children: React.Re
         };
     }, [isMobileOpen]);
 
-    useEffect(() => {
-        if (status === "unauthenticated" || session?.error === "RefreshAccessTokenError") {
-            signOut({ callbackUrl: "/login" });
+    // next-auth segnala "unauthenticated" anche se la lettura della sessione fallisce
+    // per la rete: al login si va solo con una risposta valida ma vuota.
+    const [connectionError, setConnectionError] = useState(false);
+
+    const checkSession = useCallback(async () => {
+        try {
+            const res = await fetch("/api/auth/session", { cache: "no-store" });
+            if (!res.ok) throw new Error(`Session check failed: ${res.status}`);
+            const data = await res.json();
+            if (Object.keys(data).length === 0) {
+                signOut({ callbackUrl: "/login" });
+                return;
+            }
+            if (!isModalOpen()) {
+                window.location.reload();
+                return;
+            }
+        } catch (err) {
+            console.warn("Sessione non verificabile:", err);
         }
-    }, [status, session?.error]);
+        setConnectionError(true);
+    }, []);
+
+    useEffect(() => {
+        if (session?.error === "RefreshAccessTokenError" && session.accessToken) {
+            void closeExpiredSession(session.accessToken);
+            return;
+        }
+        if (status !== "unauthenticated") return;
+        void checkSession();
+        window.addEventListener("online", checkSession);
+        return () => window.removeEventListener("online", checkSession);
+    }, [status, session?.error, session?.accessToken, checkSession]);
 
     // Catch-up ricorrenti (silenzioso, una volta per sessione)
     useEffect(() => {
@@ -98,7 +128,7 @@ export default function ProtectedLayoutClient({ children }: { children: React.Re
         const token = session?.accessToken as string | undefined;
         if (!token) return;
 
-        fetch(`${API.base}${API.recurringCatchUp}`, {
+        apiFetch(`${API.base}${API.recurringCatchUp}`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -111,7 +141,17 @@ export default function ProtectedLayoutClient({ children }: { children: React.Re
             .catch((err) => console.warn("Catch-up ricorrenti fallito:", err));
     }, [status, userLoading, session]);
 
-    if (status === "unauthenticated") return null;
+    if (status === "unauthenticated") {
+        if (!connectionError) return null;
+        return (
+            <div role="status" className="flex h-screen flex-col items-center justify-center gap-4">
+                <p>Connessione in corso…</p>
+                <button type="button" onClick={checkSession} className="rounded-xl border border-white/10 px-4 py-2">
+                    Riprova
+                </button>
+            </div>
+        );
+    }
 
     if (status === "loading") {
         return <SplashScreen />;

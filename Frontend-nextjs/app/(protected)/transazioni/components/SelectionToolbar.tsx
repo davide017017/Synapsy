@@ -102,7 +102,7 @@ export default function SelectionToolbar({ onDeleteSelected, selectedPreview = [
                     </div>
 
                     {showConfirmModal && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
                             <div className="bg-white dark:bg-zinc-800 rounded-2xl p-8 max-w-xs w-full flex flex-col items-center border border-red-300 shadow-xl">
                                 <AlertTriangle className="text-red-600 mb-2" size={36} />
                                 <div className="text-lg font-bold text-red-700 dark:text-red-400 mb-4 text-center">

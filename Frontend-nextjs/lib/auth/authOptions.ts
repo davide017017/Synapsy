@@ -3,48 +3,34 @@ import { type NextAuthOptions } from "next-auth";
 import { type JWT } from "next-auth/jwt";
 import { url } from "@/lib/api/endpoints";
 
-// Soglia di refresh: il token backend viene rinnovato se la
-// scadenza JWT è a meno di 5 minuti. Il JWT NextAuth ha
-// maxAge 15 min, quindi il refresh avviene intorno al min 10.
-const TOKEN_REFRESH_THRESHOLD_SECONDS = 5 * 60;
+// I token Laravel non scadono: qui si verifica solo che siano ancora validi,
+// senza sostituirli (una risposta persa non può più invalidare la sessione).
+const TOKEN_CHECK_INTERVAL_SECONDS = 10 * 60;
+const TOKEN_CHECK_RETRY_SECONDS = 60;
+const TOKEN_CHECK_TIMEOUT_MS = 5000;
 
-// Single-flight: più richieste (tab/finestre) che vedono lo stesso
-// accessToken in scadenza condividono la stessa Promise di refresh, invece
-// di chiamare refresh-token in parallelo. Senza questo, due refresh
-// concorrenti sullo stesso token causano una catena di invalidazione lato
-// Sanctum (il secondo arriva quando il primo ha già revocato il token) e
-// quindi un logout forzato via RefreshAccessTokenError.
-const refreshPromises = new Map<string, Promise<JWT>>();
+const nowInSeconds = () => Math.floor(Date.now() / 1000);
 
-async function refreshAccessToken(token: JWT): Promise<JWT> {
+async function checkAccessToken(token: JWT): Promise<JWT> {
     try {
-        const res = await fetch(url("refreshToken"), {
-            method: "POST",
+        const res = await fetch(url("me"), {
             headers: {
                 Authorization: `Bearer ${token.accessToken as string}`,
                 Accept: "application/json",
             },
+            cache: "no-store",
+            signal: AbortSignal.timeout(TOKEN_CHECK_TIMEOUT_MS),
         });
 
-        if (!res.ok) throw new Error(`Refresh failed: ${res.status}`);
+        // Solo il 401 conferma che la sessione non è più valida
+        if (res.status === 401) return { ...token, refreshError: "RefreshAccessTokenError" };
+        if (!res.ok) throw new Error(`Token check failed: ${res.status}`);
 
-        const data = await res.json();
-        const newToken = data?.token ?? data?.access_token;
-
-        if (!newToken) throw new Error("Refresh response missing token");
-
-        return {
-            ...token,
-            accessToken: newToken,
-            tokenExpiresAt: Math.floor(Date.now() / 1000) + 15 * 60,
-            refreshError: undefined,
-        };
+        return { ...token, tokenCheckAt: nowInSeconds() + TOKEN_CHECK_INTERVAL_SECONDS, refreshError: undefined };
     } catch (err) {
-        console.error("[NextAuth] refreshAccessToken error:", err);
-        return {
-            ...token,
-            refreshError: "RefreshAccessTokenError",
-        };
+        // Errore temporaneo: la sessione resta, si riprova alla prima lettura utile
+        console.warn("[NextAuth] verifica token rimandata:", err);
+        return { ...token, tokenCheckAt: nowInSeconds() + TOKEN_CHECK_RETRY_SECONDS, refreshError: undefined };
     }
 }
 
@@ -160,32 +146,17 @@ export const authOptions: NextAuthOptions = {
 
     callbacks: {
         async jwt({ token, user }) {
-            // Prima autenticazione: salva il token e imposta la scadenza
+            // Prima autenticazione: salva il token e programma la prima verifica
             if (user) {
                 token.accessToken = (user as any).access_token;
-                token.tokenExpiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
+                token.tokenCheckAt = nowInSeconds() + TOKEN_CHECK_INTERVAL_SECONDS;
                 token.isAdmin = (user as any).is_admin ?? false;
                 token.isDemo = (user as any).is_demo ?? false;
                 return token;
             }
 
-            // Rotazioni successive: verifica se il token backend deve essere rinnovato
-            const expiresAt = token.tokenExpiresAt as number | undefined;
-            const now = Math.floor(Date.now() / 1000);
-
-            if (expiresAt && now >= expiresAt - TOKEN_REFRESH_THRESHOLD_SECONDS) {
-                const currentAccessToken = token.accessToken as string;
-
-                let refreshPromise = refreshPromises.get(currentAccessToken);
-                if (!refreshPromise) {
-                    refreshPromise = refreshAccessToken(token).finally(() => {
-                        refreshPromises.delete(currentAccessToken);
-                    });
-                    refreshPromises.set(currentAccessToken, refreshPromise);
-                }
-
-                return refreshPromise;
-            }
+            // Letture successive: verifica periodica del token backend
+            if (nowInSeconds() >= (token.tokenCheckAt ?? 0)) return checkAccessToken(token);
 
             return token;
         },

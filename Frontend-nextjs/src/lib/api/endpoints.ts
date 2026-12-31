@@ -13,7 +13,7 @@ export const API = {
     categories: "/api/v1/categories",
     recurring: "/api/v1/recurring-operations",
     recurringCatchUp: "/api/v1/recurring-operations/catch-up",
-    refreshToken: "/api/v1/refresh-token",
+    logout: "/api/v1/logout",
     adminBackup: "/api/v1/admin/backup",
     adminBackups: "/api/v1/admin/backups",
     changePassword: "/api/v1/profile/change-password",
