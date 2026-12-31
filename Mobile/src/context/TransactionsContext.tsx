@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { listTransactions } from '@/features/transactions/api';
+import { toApiError } from '@/lib/errors';
 import type { Transaction } from '@/features/transactions/types';
 import { useAuth } from './AuthContext';
 
@@ -7,7 +8,7 @@ type Ctx = {
   items: Transaction[];
   loading: boolean;
   error: string | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>; // false se l'aggiornamento non riesce;
 };
 
 const TransactionsContext = createContext<Ctx>({} as Ctx);
@@ -23,8 +24,10 @@ export const TransactionsProvider: React.FC<React.PropsWithChildren> = ({ childr
     setError(null);
     try {
       setItems(await listTransactions());
-    } catch (e: any) {
-      setError(e.message);
+      return true;
+    } catch (e) {
+      setError(toApiError(e, 'Impossibile caricare le transazioni.').message);
+      return false;
     } finally {
       setLoading(false);
     }

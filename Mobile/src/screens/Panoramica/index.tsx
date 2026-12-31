@@ -1,28 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTransactions } from '@/context/TransactionsContext';
 import RowItem from '../Liste/components/RowItem';
-import { eur } from '../Liste/utils';
+import Card from '@/components/shared/Card';
+import EmptyState from '@/components/shared/EmptyState';
+import Screen from '@/components/shared/Screen';
+import { dayKey, formatDate, formatEur } from '@/utils/format';
 import CalendarGrid from './components/CalendarGrid';
 import Header from './components/Header';
 import { styles, COLORS } from './styles';
-import { dayKey, monthMatrix } from './utils/calendar';
+import { monthMatrix } from './utils/calendar';
 
 function Total({ label, value, color }: { label: string; value: number; color: string }) {
     return (
-        <View style={styles.totalCard}>
+        <Card style={styles.totalCard}>
             <Text style={styles.totalLabel}>{label}</Text>
             <Text style={[styles.totalValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-                {eur(value)}
+                {formatEur(value)}
             </Text>
-        </View>
+        </Card>
     );
 }
 
 export default function Panoramica() {
-    const { items } = useTransactions();
-    const insets = useSafeAreaInsets();
+    const { items, loading, error, refresh } = useTransactions();
     const [current, setCurrent] = useState(new Date());
 
     const year = current.getFullYear();
@@ -61,11 +62,11 @@ export default function Panoramica() {
 
     const showDay = (d: Date) => {
         const val = data[dayKey(d)] ?? { in: 0, out: 0 };
-        Alert.alert(d.toLocaleDateString('it-IT'), `Entrate: ${eur(val.in)}\nSpese: ${eur(val.out)}`);
+        Alert.alert(formatDate(dayKey(d)), `Entrate: ${formatEur(val.in)}\nSpese: ${formatEur(val.out)}`);
     };
 
     return (
-        <View style={[styles.root, { paddingTop: insets.top }]}>
+        <Screen>
             <ScrollView contentContainerStyle={styles.content}>
                 <Header
                     label={label}
@@ -81,15 +82,25 @@ export default function Panoramica() {
                     <Total label="Saldo" value={totalIn - totalOut} color={COLORS.text} />
                 </View>
 
-                <View style={styles.card}>
-                    <Text style={styles.cardTitle}>Transazioni del mese</Text>
+                <Card title="Transazioni del mese">
                     {monthItems.length ? (
-                        monthItems.map((tx) => <RowItem key={`${tx.type}-${tx.id}`} item={tx} />)
+                        monthItems.map((tx, i) => (
+                            <RowItem
+                                key={`${tx.type}-${tx.id}`}
+                                item={tx}
+                                style={i === monthItems.length - 1 ? styles.lastRow : undefined}
+                            />
+                        ))
                     ) : (
-                        <Text style={styles.empty}>Nessuna transazione questo mese</Text>
+                        <EmptyState
+                            message="Nessuna transazione questo mese"
+                            loading={loading}
+                            error={error}
+                            onRetry={refresh}
+                        />
                     )}
-                </View>
+                </Card>
             </ScrollView>
-        </View>
+        </Screen>
     );
 }

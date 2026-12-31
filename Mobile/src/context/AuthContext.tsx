@@ -85,6 +85,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({ children }) =>
             try {
                 await apiLogout();
             } catch {
+                // logout locale anche senza risposta dal server
             }
             await storage.remove(TOKEN_KEY);
             setToken(null);

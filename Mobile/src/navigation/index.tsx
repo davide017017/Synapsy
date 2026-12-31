@@ -1,5 +1,5 @@
 // React Navigation: AuthStack + AppTabs (Home • Panoramica • [+] • Liste • Profilo)
-// + Schermata modale: TxEdit
+// Il + apre la modale "nuova transazione" sopra la schermata corrente
 import React from "react";
 import { Pressable, Platform, StatusBar } from "react-native";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
@@ -8,21 +8,24 @@ import { createBottomTabNavigator, BottomTabBarButtonProps } from "@react-naviga
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { COLORS } from "../theme/tokens";
+import { useTransactionForm } from "../context/TransactionFormContext";
+import { COLORS, TYPE } from "../theme/tokens";
 
 import Home from "../screens/Home";
 import Panoramica from "../screens/Panoramica";
-import QuickAdd from "../screens/QuickAdd";
 import Liste from "../screens/Liste";
 import Profile from "../screens/Profile";
 import Login from "../screens/Login";
-import EditTransaction from "../screens/EditTransaction";
+
+// Il + non ha una schermata propria
+const NoScreen = () => null;
 
 function BigMintAddButton(props: BottomTabBarButtonProps) {
+    const { openCreate } = useTransactionForm();
     return (
         <Pressable
             {...props}
-            onPress={props.onPress}
+            onPress={openCreate}
             style={({ pressed }) => [
                 {
                     justifyContent: "center",
@@ -44,7 +47,7 @@ function BigMintAddButton(props: BottomTabBarButtonProps) {
                 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Aggiungi"
+            accessibilityLabel="Aggiungi transazione"
         >
             <Ionicons name="add" size={28} color={COLORS.onPrimary} />
         </Pressable>
@@ -84,7 +87,7 @@ function AppTabs() {
                     paddingBottom: bottom,
                     paddingTop: 6,
                 },
-                tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+                tabBarLabelStyle: { ...TYPE.mono, fontSize: 10, fontWeight: "600" },
                 tabBarIcon: ({ color, size, focused }) => {
                     switch (route.name) {
                         case "Home":
@@ -111,7 +114,7 @@ function AppTabs() {
             <Tab.Screen name="Panoramica" component={Panoramica} options={{ title: "Panoramica" }} />
             <Tab.Screen
                 name="QuickAdd"
-                component={QuickAdd}
+                component={NoScreen}
                 options={{
                     title: "",
                     tabBarLabel: "",
@@ -130,16 +133,9 @@ export default function Navigation() {
     return (
         <NavigationContainer theme={navigationTheme}>
             <StatusBar barStyle="light-content" />
-            <Stack.Navigator screenOptions={{ headerShown: false, headerBackTitleVisible: false }}>
+            <Stack.Navigator screenOptions={{ headerShown: false }}>
                 {token ? (
-                    <>
-                        <Stack.Screen name="AppTabs" component={AppTabs} />
-                        <Stack.Screen
-                            name="TxEdit"
-                            component={EditTransaction}
-                            options={{ headerShown: true, title: "Modifica transazione", presentation: "modal" }}
-                        />
-                    </>
+                    <Stack.Screen name="AppTabs" component={AppTabs} />
                 ) : (
                     <Stack.Screen name="Login" component={Login} />
                 )}

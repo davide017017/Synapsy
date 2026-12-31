@@ -1,13 +1,12 @@
 # Synapsy Mobile
 
-App Expo + React Native per Synapsy, in fase iniziale.
+App Expo + React Native per Synapsy. È un **prototipo**: copre accesso, riepilogo, calendario mensile e gestione delle transazioni. Per tutte le funzioni c'è la [PWA](../Frontend-nextjs/docs/README.md).
 
 ## Prerequisiti
 
-- [Node.js 20+](https://nodejs.org/)
-- [Expo CLI](https://docs.expo.dev/get-started/installation/)
-- Android Studio con SDK ed emulatore
-- Xcode (solo macOS, per le build iOS)
+- [Node.js 22.13+](https://nodejs.org/)
+- [Expo Go](https://expo.dev/go) sul telefono, con supporto per SDK 58
+- Facoltativi, per emulatori e build native: Android Studio oppure Xcode (solo macOS)
 
 ## Setup
 
@@ -30,20 +29,20 @@ Su un dispositivo fisico `localhost` non raggiunge il computer di sviluppo. In q
 npx expo start
 ```
 
-Scansionare il QR code oppure premere `a` per Android, `i` per iOS, `w` per il Web.
+Scansionare il QR code con il telefono oppure premere `a` per Android, `i` per iOS, `w` per il Web.
 
 ## Autenticazione
 
 - Il login avviene tramite le API con token Bearer.
-- Il token è salvato in SecureStore e inviato nell'header `Authorization`.
-- Se l'API risponde 401, il token viene rimosso e l'utente torna al login.
+- Il token è salvato in AsyncStorage e inviato nell'header `Authorization`.
+- All'avvio, se il token salvato non è più valido, viene rimosso e l'utente torna al login.
 
 ## Struttura delle cartelle
 
 - `src/navigation`: stack e bottom tab
 - `src/screens`: schermate (Login, Home, Panoramica, Profilo, ...)
 - `src/features`: logica per dominio (auth, categorie, transazioni, profilo)
-- `src/context`: context React (Auth)
+- `src/context`: context React (Auth, categorie, transazioni, modale transazione)
 - `src/lib`: helper (API, env)
 - `src/components`, `src/ui`: componenti riutilizzabili e stili
 - `src/utils`: utility (storage, ...)
@@ -70,4 +69,6 @@ npm run ios
 
 - Nessuna notifica push.
 - Nessun refresh del token.
-- Alcune liste e operazioni CRUD sono ancora segnaposto da collegare al backend.
+- Ricorrenze e categorie si gestiscono solo dalla PWA.
+- Il profilo è di sola lettura: si modifica dalla PWA.
+- Registrazione e recupero password non sono disponibili nell'app.

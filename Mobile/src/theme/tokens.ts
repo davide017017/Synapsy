@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export const tokens = {
   light: {
     background: '#ffffff',
@@ -45,3 +47,18 @@ export const COLORS = {
   redSoft: 'rgba(234,113,117,0.14)',
   redBorder: 'rgba(234,113,117,0.35)',
 };
+
+// Monospace di sistema, come i testi "terminal" della PWA: solo importi, date ed etichette piccole
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+export const TYPE = {
+  label: {
+    fontFamily: MONO,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: COLORS.muted,
+  },
+  mono: { fontFamily: MONO },
+} as const;

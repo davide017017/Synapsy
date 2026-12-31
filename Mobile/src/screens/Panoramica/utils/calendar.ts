@@ -20,12 +20,6 @@ export function monthMatrix(year: number, month: number): Day[][] {
     return weeks;
 }
 
-// YYYY-MM-DD nel fuso locale (toISOString sposterebbe il giorno in UTC)
-export function dayKey(d: Date): string {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 export function isSameDay(a: Date, b: Date) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }

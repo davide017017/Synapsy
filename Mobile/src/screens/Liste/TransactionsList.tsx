@@ -1,18 +1,19 @@
 import React, { useMemo, useRef } from 'react';
-import { View, FlatList, Pressable, Text, Alert } from 'react-native';
+import { FlatList, Pressable, Text } from 'react-native';
 import { BottomSheetModal, BottomSheetBackdrop, BottomSheetView } from '@gorhom/bottom-sheet';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 
 import { useTransactions } from '@/context/TransactionsContext';
-import { deleteTransaction } from '@/features/transactions/api';
+import { useTransactionForm } from '@/context/TransactionFormContext';
+import EmptyState from '@/components/shared/EmptyState';
+import Screen from '@/components/shared/Screen';
 import type { Transaction } from '@/features/transactions/types';
 import RowItem from './components/RowItem';
 import { styles, COLORS } from './styles';
 
 export default function TransactionsList() {
-    const { items, refresh } = useTransactions();
-    const navigation = useNavigation<any>();
+    const { items, loading, error, refresh } = useTransactions();
+    const { openEdit, confirmDelete } = useTransactionForm();
     const sheetRef = useRef<BottomSheetModal>(null);
     const snapPoints = useMemo(() => ['25%'], []);
     const current = useRef<Transaction | null>(null);
@@ -23,43 +24,30 @@ export default function TransactionsList() {
     };
     const closeActions = () => sheetRef.current?.dismiss();
 
-    const data = useMemo(() => [...items].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [items]);
-
     const handleEdit = () => {
-        if (current.current) {
-            closeActions();
-            navigation.navigate('TxEdit', { tx: current.current });
-        }
+        if (!current.current) return;
+        closeActions();
+        openEdit(current.current);
     };
 
     const handleDelete = () => {
-        const tx = current.current;
-        if (!tx) return;
-        Alert.alert('Eliminare transazione?', 'Operazione irreversibile.', [
-            { text: 'Annulla', style: 'cancel' },
-            {
-                text: 'Elimina',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await deleteTransaction(tx.id, tx.type);
-                        await refresh();
-                    } catch (e: any) {
-                        Alert.alert('Errore', e?.message ?? 'Impossibile eliminare');
-                    }
-                    closeActions();
-                },
-            },
-        ]);
+        if (!current.current) return;
+        closeActions();
+        confirmDelete(current.current);
     };
 
     return (
-        <View style={styles.root}>
+        <Screen safeTop={false}>
             <FlatList
-                data={data}
-                keyExtractor={(i) => `${i.type}-${i.id}-${i.date}`}
+                data={items}
+                keyExtractor={(i) => `${i.type}-${i.id}`}
                 renderItem={({ item }) => <RowItem item={item} onActions={() => openActions(item)} />}
                 contentContainerStyle={styles.listWrap}
+                refreshing={loading}
+                onRefresh={refresh}
+                ListEmptyComponent={
+                    <EmptyState message="Nessuna transazione" loading={loading} error={error} onRetry={refresh} />
+                }
             />
             <BottomSheetModal
                 ref={sheetRef}
@@ -102,6 +90,6 @@ export default function TransactionsList() {
                     </Pressable>
                 </BottomSheetView>
             </BottomSheetModal>
-        </View>
+        </Screen>
     );
 }

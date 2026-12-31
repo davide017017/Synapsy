@@ -9,33 +9,27 @@ import {
     ActivityIndicator,
     Keyboard,
     Image,
-    Modal,
     Pressable,
     Platform,
-    Switch,
     type TextInputInstance,
 } from "react-native";
+import axios from "axios";
 import { useForm, Controller } from "react-hook-form";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import Button from "../components/shared/Button";
 import { COLORS } from "../theme/tokens";
-import { shadowLg, shadowSm } from "../ui/shadow";
+import { shadowLg } from "../ui/shadow";
 import { useAuth } from "../context/AuthContext";
+import { toApiError } from "../lib/errors";
 
 type FormData = { email: string; password: string };
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
 export default function Login() {
     const { login } = useAuth();
-    const insets = useSafeAreaInsets();
     const pwdRef = useRef<TextInputInstance>(null);
 
     const [serverError, setServerError] = useState<string | null>(null);
-    const [showReg, setShowReg] = useState(false);
-    const [showForgot, setShowForgot] = useState(false);
-    const [remember, setRemember] = useState(true);
-
     const [showPwd, setShowPwd] = useState(false);
     const eyeIcon: IoniconName = showPwd ? "eye-off-outline" : "eye-outline";
 
@@ -48,20 +42,29 @@ export default function Login() {
         mode: "onChange",
     });
 
-    const onSubmit = handleSubmit(async (data) => {
+    const [demoLoading, setDemoLoading] = useState(false);
+    const busy = isSubmitting || demoLoading;
+
+    const signIn = async (email: string, password: string) => {
         setServerError(null);
         Keyboard.dismiss();
         try {
-            await login(data.email.trim(), data.password);
-            // TODO: persist email se remember === true (AsyncStorage)
-        } catch (e: any) {
-            setServerError(e?.message ?? "Credenziali non valide");
+            await login(email, password);
+        } catch (e) {
+            const rejected = axios.isAxiosError(e) && [401, 422].includes(e.response?.status ?? 0);
+            setServerError(
+                rejected ? "Credenziali non valide" : toApiError(e, "Accesso non riuscito. Riprova tra poco.").message,
+            );
         }
-    });
+    };
 
-    async function handleDemoLogin() {
-        await login("demo@synapsy.app", "demo");
-    }
+    const onSubmit = handleSubmit((data) => signIn(data.email.trim(), data.password));
+
+    const handleDemoLogin = async () => {
+        setDemoLoading(true);
+        await signIn("demo@synapsy.app", "demo");
+        setDemoLoading(false);
+    };
 
     return (
         // Nota: box-none per non far “mangiare” tocchi a wrapper non interattivi
@@ -150,90 +153,28 @@ export default function Login() {
                 </View>
                 {errors.password ? <Text style={styles.error}>{errors.password.message}</Text> : null}
 
-                <View style={styles.rememberRow}>
-                    <Switch
-                        value={remember}
-                        onValueChange={setRemember}
-                        trackColor={{ false: COLORS.border, true: COLORS.primaryDark }}
-                        thumbColor={remember ? COLORS.primary : COLORS.muted}
-                    />
-                    <Text style={styles.rememberText}>Ricorda la mia e-mail</Text>
-                </View>
-
                 {serverError ? <Text style={[styles.error, { marginTop: 6 }]}>{serverError}</Text> : null}
 
                 <Button
                     title={isSubmitting ? "Accesso…" : "Accedi"}
                     icon="enter-outline"
-                    onPress={() => {
-                        if (!isSubmitting) onSubmit();
-                    }}
-                    disabled={isSubmitting}
+                    onPress={() => onSubmit()}
+                    disabled={busy}
                     style={{ marginTop: 10 }}
                 />
-                {isSubmitting ? <ActivityIndicator color="#fff" style={{ marginTop: 10 }} /> : null}
+                {busy ? <ActivityIndicator color="#fff" style={{ marginTop: 10 }} /> : null}
 
-                <View style={styles.secondaryRow}>
-                    <Pressable
-                        onPress={() => setShowForgot(true)}
-                        style={styles.secondaryLinkRow}
-                        accessibilityRole="button"
-                    >
-                        <Ionicons name="lock-closed" size={14} color={COLORS.primary} />
-                        <Text style={styles.secondaryLink}> Password dimenticata?</Text>
-                    </Pressable>
-
-                    <View style={{ height: 8 }} />
-
-                    <Text style={styles.secondaryText}>
-                        Non hai un account?{" "}
-                        <Text style={styles.secondaryLink} onPress={() => setShowReg(true)}>
-                            Registrati
-                        </Text>
-                    </Text>
-                </View>
             </View>
 
             <Button
                 title="Entra come Demo"
                 icon="key-outline"
                 onPress={handleDemoLogin}
+                disabled={busy}
                 variant="outline"
                 style={styles.demoWrapper}
             />
 
-            <View style={[styles.legalBar, { bottom: insets.bottom + 12 }]} pointerEvents="box-none">
-                <Pressable style={styles.pill}>
-                    <Ionicons name="shield-checkmark-outline" size={14} color="#d1d5db" />
-                    <Text style={styles.pillText}> Privacy</Text>
-                </Pressable>
-                <Pressable style={styles.pill}>
-                    <Ionicons name="document-text-outline" size={14} color="#d1d5db" />
-                    <Text style={styles.pillText}> Termini</Text>
-                </Pressable>
-            </View>
-
-            <Modal visible={showReg} transparent animationType="fade" onRequestClose={() => setShowReg(false)}>
-                <View style={styles.modalBackdrop} pointerEvents="box-none">
-                    <View style={styles.modalCard}>
-                        <Text style={styles.modalTitle}>Registrazione</Text>
-                        <Text style={styles.modalBody}>La registrazione non è disponibile in questo prototipo. Puoi provare l’app con l’accesso demo.</Text>
-                        <Button title="Chiudi" icon="close-outline" onPress={() => setShowReg(false)} />
-                    </View>
-                </View>
-            </Modal>
-
-            <Modal visible={showForgot} transparent animationType="fade" onRequestClose={() => setShowForgot(false)}>
-                <View style={styles.modalBackdrop} pointerEvents="box-none">
-                    <View style={styles.modalCard}>
-                        <Text style={styles.modalTitle}>Recupero password</Text>
-                        <Text style={styles.modalBody}>
-                            Il recupero della password non è disponibile in questo prototipo.
-                        </Text>
-                        <Button title="Chiudi" icon="close-outline" onPress={() => setShowForgot(false)} />
-                    </View>
-                </View>
-            </Modal>
         </View>
     );
 }
@@ -309,51 +250,7 @@ const styles = StyleSheet.create({
     inputError: { borderColor: COLORS.red },
     error: { color: COLORS.red, fontSize: 12, marginTop: 4 },
 
-    rememberRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10 },
-    rememberText: { color: COLORS.muted, fontSize: 12 },
-
-    secondaryRow: { marginTop: 12, alignItems: "center" },
-    secondaryText: { color: COLORS.muted, fontSize: 12 },
-    secondaryLinkRow: { flexDirection: "row", alignItems: "center" },
-    secondaryLink: { color: COLORS.primary, fontWeight: "700" },
-
     // bottone demo sotto la card
     demoWrapper: { width: "92%", maxWidth: 520, marginTop: 16 },
 
-    legalBar: {
-        position: "absolute",
-        flexDirection: "row",
-        gap: 12,
-    },
-    pill: {
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.25)",
-        borderRadius: 999,
-        paddingVertical: 6,
-        paddingHorizontal: 12,
-        flexDirection: "row",
-        alignItems: "center",
-    },
-    pillText: { color: "#d1d5db" },
-
-    modalBackdrop: {
-        flex: 1,
-        backgroundColor: "rgba(0,0,0,0.45)",
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 24,
-    },
-    modalCard: {
-        width: "100%",
-        maxWidth: 480,
-        borderRadius: 12,
-        backgroundColor: COLORS.card,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        padding: 16,
-        gap: 12,
-        ...shadowSm,
-    },
-    modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "800" },
-    modalBody: { color: COLORS.muted },
 });

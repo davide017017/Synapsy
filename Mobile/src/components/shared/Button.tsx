@@ -8,7 +8,7 @@ type Props = {
     title: string;
     onPress: () => void;
     icon?: React.ComponentProps<typeof Ionicons>["name"];
-    variant?: "primary" | "outline" | "danger";
+    variant?: "primary" | "outline" | "success" | "danger";
     disabled?: boolean;
     style?: StyleProp<ViewStyle>;
 };
@@ -16,6 +16,7 @@ type Props = {
 const VARIANTS = {
     primary: { label: COLORS.onPrimary, border: COLORS.greenBorder, bg: [COLORS.primary, COLORS.primaryDark] },
     outline: { label: COLORS.text, border: COLORS.border, bg: [COLORS.card, COLORS.card] },
+    success: { label: COLORS.green, border: COLORS.greenBorder, bg: [COLORS.greenSoft, COLORS.greenSoft] },
     danger: { label: COLORS.red, border: COLORS.redBorder, bg: [COLORS.redSoft, COLORS.redSoft] },
 } as const;
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { styles } from '../styles';
-import { dayKey, type Day } from '../utils/calendar';
+import type { Day } from '../utils/calendar';
+import { dayKey } from '@/utils/format';
 import DayCell from './DayCell';
 
 const WEEK_DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
