@@ -6,7 +6,9 @@ export function monthMatrix(year: number, month: number): Day[][] {
     const weekday = (first.getDay() + 6) % 7; // lun=0
     start.setDate(start.getDate() - weekday);
     const weeks: Day[][] = [];
-    for (let w = 0; w < 6; w++) {
+    // Solo le settimane che contengono giorni del mese
+    const count = Math.ceil((weekday + new Date(year, month + 1, 0).getDate()) / 7);
+    for (let w = 0; w < count; w++) {
         const week: Day[] = [];
         for (let d = 0; d < 7; d++) {
             const cur = new Date(start);

@@ -1,4 +1,4 @@
-import { parseAmount } from '../src/screens/EditTransaction/utils';
+import { parseAmount } from '../src/utils/format';
 
 describe('parseAmount', () => {
     it.each([

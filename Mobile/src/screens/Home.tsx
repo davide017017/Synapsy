@@ -1,194 +1,46 @@
 // Dashboard: UNA FlatList (header + card + lista)
 // - BottomSheet (@gorhom/bottom-sheet) per dettaglio transazione
 // - Azioni nel dettaglio: Modifica / Elimina
-// - Icone categoria mappate (anche da nomi web) via renderCategoryIcon
 
 import React, { useMemo, useCallback, useRef, useState } from "react";
-import { View, Text, StyleSheet, FlatList, Image, Pressable, Alert, Platform } from "react-native";
+import { View, Text, StyleSheet, FlatList, Image, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { BottomSheetModal, BottomSheetModalProvider, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
-import { useNavigation } from "@react-navigation/native";
+import { BottomSheetModal, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useAuth } from "../context/AuthContext";
-import { useTransactions } from "../context/TransactionsContext";
-import { useCategories } from "../context/CategoriesContext";
-import { useUser } from "../context/UserContext";
-import { deleteTransaction } from "@/features/transactions/api";
-import EmptyState from "../components/shared/EmptyState";
-import { renderCategoryIcon } from "../utils/categoryIcons";
+import { useAuth } from "@/context/AuthContext";
+import { useTransactions } from "@/context/TransactionsContext";
+import { useTransactionForm } from "@/context/TransactionFormContext";
+import { useCategories } from "@/context/CategoriesContext";
+import { useUser } from "@/context/UserContext";
+import { getTransaction } from "@/features/transactions/api";
+import type { Transaction } from "@/features/transactions/types";
+import Button from "@/components/shared/Button";
+import Card from "@/components/shared/Card";
+import EmptyState from "@/components/shared/EmptyState";
+import Screen from "@/components/shared/Screen";
+import { COLORS, TYPE } from "@/theme/tokens";
+import { formatDate, formatEur, formatSigned } from "@/utils/format";
+import RowItem from "./Liste/components/RowItem";
 
-type TxType = "entrata" | "spesa";
-type TxCategory = { id: string | number; name: string; icon?: string };
-type Transaction = {
-    id: string | number;
-    type: TxType;
-    description?: string;
-    amount: number;
-    date: string;
-    category?: TxCategory;
-    notes?: string;
-};
+const HIDDEN = "******";
 
-function eur(n: number): string {
-    try {
-        return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
-    } catch {
-        return `€ ${n.toFixed(2)}`;
-    }
-}
-const fmtDate = (d: Date | null) =>
-    d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "long", year: "numeric" }) : "—";
-
-function ActionButton({
-    icon,
-    label,
-    onPress,
-    iconSize = 30,
-    iconColor = "#c8ffe2",
-}: {
-    icon: React.ComponentProps<typeof Ionicons>["name"];
-    label: string;
-    onPress: () => void;
-    iconSize?: number;
-    iconColor?: string;
-}) {
+function Stat({ label, value, color = COLORS.text }: { label: string; value: string | number; color?: string }) {
     return (
-        <Pressable
-            onPress={onPress}
-            style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-        >
-            <Ionicons name={icon} size={iconSize} color={iconColor} style={styles.actionIcon} />
-            <Text style={styles.actionText} numberOfLines={2} ellipsizeMode="tail">
-                {label}
-            </Text>
-        </Pressable>
-    );
-}
-
-function SaldoCard({ value, visible, onToggle }: { value: number; visible: boolean; onToggle: () => void }) {
-    return (
-        <View style={[styles.cardHalf, styles.centerCard]}>
-            <Pressable onPress={onToggle} style={styles.eyeBtn} hitSlop={10}>
-                <Ionicons name={visible ? "eye-outline" : "eye-off-outline"} size={18} color="#c7ffea" />
-            </Pressable>
-            <Text style={styles.cardTitle}>Saldo</Text>
-            <Text style={styles.cardValueCentered}>{visible ? eur(value) : "******"}</Text>
-        </View>
-    );
-}
-function TotalsCard({ entrate, spese, visible }: { entrate: number; spese: number; visible: boolean }) {
-    return (
-        <View style={[styles.cardHalf, styles.centerCard]}>
-            <Text style={styles.cardTitle}>Totali</Text>
-            <Text style={[styles.cardValueXS, styles.pos]} numberOfLines={1}>
-                +: {visible ? eur(entrate) : "******"}
-            </Text>
-            <Text style={[styles.cardValueXS, styles.neg]} numberOfLines={1}>
-                -: {visible ? eur(spese) : "******"}
+        <View style={styles.stat}>
+            <Text style={styles.statLabel}>{label}</Text>
+            <Text style={[styles.statValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+                {value}
             </Text>
         </View>
     );
 }
-function CountsCard({
-    txCount,
-    catCount,
-    inCount,
-    outCount,
-}: {
-    txCount: number;
-    catCount: number;
-    inCount: number;
-    outCount: number;
-}) {
+
+function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
     return (
-        <View style={[styles.centerCard, { alignItems: "stretch" }]}>
-            <Text style={[styles.cardTitle, { textAlign: "center" }]}>Riepilogo (n°)</Text>
-            <View style={styles.quadWrap}>
-                <View style={[styles.quadCell, styles.quadTL]}>
-                    <Text style={styles.mutedSmall}>Transazioni</Text>
-                    <Text style={styles.splitValue}>{txCount}</Text>
-                </View>
-                <View style={[styles.quadCell, styles.quadTR]}>
-                    <Text style={styles.mutedSmall}>Categorie</Text>
-                    <Text style={styles.splitValue}>{catCount}</Text>
-                </View>
-                <View style={[styles.quadCell, styles.quadBL]}>
-                    <Text style={styles.mutedSmall}>Entrate</Text>
-                    <Text style={[styles.splitValue, styles.pos]}>{inCount}</Text>
-                </View>
-                <View style={[styles.quadCell, styles.quadBR]}>
-                    <Text style={styles.mutedSmall}>Spese</Text>
-                    <Text style={[styles.splitValue, styles.neg]}>{outCount}</Text>
-                </View>
-            </View>
-        </View>
-    );
-}
-function OldestTxCard({ oldest, latest }: { oldest: string; latest: string }) {
-    return (
-        <View style={styles.centerCard}>
-            <Text style={styles.cardTitle}>Storico transazioni</Text>
-            <View style={{ alignItems: "center", marginTop: 6 }}>
-                <Text style={styles.mutedSmall}>Ultima transazione</Text>
-                <Text style={styles.cardValueCentered}>{latest}</Text>
-                <View style={{ height: 10 }} />
-                <Text style={styles.mutedSmall}>Prima transazione</Text>
-                <Text style={styles.cardValueCentered}>{oldest}</Text>
-            </View>
-        </View>
-    );
-}
-
-const TransactionRow = React.memo(function TransactionRow({
-    item,
-    onPress,
-}: {
-    item: Transaction;
-    onPress?: () => void;
-}) {
-    const isExpense = item.type === "spesa";
-    const sign = isExpense ? "−" : "+";
-    const tintBg = isExpense ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)";
-
-    return (
-        <Pressable
-            onPress={onPress}
-            android_ripple={{ color: "rgba(255,255,255,0.06)" }}
-            style={({ pressed }) => [styles.rowCard, pressed && { opacity: 0.98 }]}
-        >
-            <View style={[styles.leadIconWrap, { backgroundColor: tintBg }]}>
-                {renderCategoryIcon(item?.category?.icon, {
-                    size: 18,
-                    color: isExpense ? "#ef4444" : "#22c55e",
-                    nameHint: item?.category?.name,
-                })}
-            </View>
-
-            <View style={styles.rowTexts}>
-                <Text style={styles.rowTitle} numberOfLines={1} ellipsizeMode="tail">
-                    {item.description || (isExpense ? "Spesa" : "Entrata")}
-                </Text>
-                <Text style={styles.rowMeta} numberOfLines={1} ellipsizeMode="tail">
-                    {new Date(item.date).toLocaleDateString("it-IT")} · {item.category?.name ?? "—"}
-                </Text>
-            </View>
-
-            <View style={[styles.amountPill, isExpense ? styles.amountPillNeg : styles.amountPillPos]}>
-                <Text style={styles.amountText} numberOfLines={1}>
-                    {sign} {eur(item.amount)}
-                </Text>
-            </View>
-        </Pressable>
-    );
-});
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-    return (
-        <View style={{ flexDirection: "row", gap: 8 }}>
-            <Text style={{ width: 96, color: COLORS.muted, fontSize: 12 }}>{label}</Text>
-            <Text style={{ flex: 1, color: COLORS.text, fontSize: 14 }} numberOfLines={3}>
+        <View style={styles.infoRow}>
+            <Text style={[TYPE.label, { width: 110 }]}>{label}</Text>
+            <Text style={[{ flex: 1, color: COLORS.text, fontSize: 14 }, mono && TYPE.mono]} numberOfLines={3}>
                 {value}
             </Text>
         </View>
@@ -196,406 +48,210 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function HomeScreen() {
-    const { user: authUser } = useAuth();
-    const userCtx: any = useUser();
-    const user = userCtx?.user ?? authUser;
-    const loadingUser = Boolean(userCtx?.loading);
-    const refreshUser = userCtx?.refresh ?? (() => {});
-    const { items: txs, refresh: refreshTxs, loading: loadingTxs } = useTransactions();
-    const { items: cats = [], refresh: refreshCats, loading: loadingCats } = useCategories() as any;
-    const navigation = useNavigation<any>();
+    const { user } = useAuth();
+    const { loading: loadingUser, refresh: refreshUser } = useUser();
+    const { items: txs, refresh: refreshTxs, loading: loadingTxs, error } = useTransactions();
+    const { items: cats, refresh: refreshCats, loading: loadingCats } = useCategories();
+    const { openCreate, openEdit, confirmDelete } = useTransactionForm();
+    const insets = useSafeAreaInsets();
 
     const [showMoney, setShowMoney] = useState(true);
     const [detail, setDetail] = useState<Transaction | null>(null);
 
-    const refreshing = loadingUser || loadingTxs || loadingCats;
     const onRefresh = useCallback(() => {
         refreshUser();
         refreshCats();
         refreshTxs();
     }, [refreshUser, refreshCats, refreshTxs]);
 
-    const { entrate, spese, saldo, latestList, oldestStr, latestStr, inCount, outCount } = useMemo(() => {
-        let e = 0,
-            s = 0,
-            inC = 0,
-            outC = 0;
-        let minTs = Number.POSITIVE_INFINITY,
-            maxTs = Number.NEGATIVE_INFINITY;
-
-        for (const t of txs as Transaction[]) {
-            const ts = Date.parse(t.date);
-            if (!Number.isNaN(ts)) {
-                if (ts < minTs) minTs = ts;
-                if (ts > maxTs) maxTs = ts;
-            }
-            if (t.type === "entrata") {
-                e += t.amount || 0;
-                inC++;
+    const totals = useMemo(() => {
+        const t = { entrate: 0, spese: 0, inCount: 0, outCount: 0 };
+        for (const tx of txs) {
+            if (tx.type === "entrata") {
+                t.entrate += tx.amount;
+                t.inCount++;
             } else {
-                s += t.amount || 0;
-                outC++;
+                t.spese += tx.amount;
+                t.outCount++;
             }
         }
-        const oldest = minTs === Number.POSITIVE_INFINITY ? null : new Date(minTs);
-        const latest = maxTs === Number.NEGATIVE_INFINITY ? null : new Date(maxTs);
-        const l = [...(txs as Transaction[])].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 10);
-        return {
-            entrate: e,
-            spese: s,
-            saldo: e - s,
-            latestList: l,
-            oldestStr: fmtDate(oldest),
-            latestStr: fmtDate(latest),
-            inCount: inC,
-            outCount: outC,
-        };
+        return t;
     }, [txs]);
 
+    // L'elenco arriva già ordinato dal più recente
+    const latestList = useMemo(() => txs.slice(0, 10), [txs]);
+
+    // Senza dati (caricamento o errore) si mostra un trattino, non zero
+    const noData = txs.length === 0 && (loadingTxs || Boolean(error));
+    const money = (text: string) => (noData ? "—" : showMoney ? text : HIDDEN);
+    const count = (n: number) => (noData ? "—" : n);
+
     const sheetRef = useRef<BottomSheetModal>(null);
-    const snapPoints = useMemo(() => (Platform.OS === "ios" ? ["40%", "75%"] : ["50%"]), []);
     const openDetail = (tx: Transaction) => {
         setDetail(tx);
         sheetRef.current?.present();
+        // Le note non sono nell'elenco: si leggono dal dettaglio
+        const setNotes = (notes: string | null) =>
+            setDetail((d) => (d?.id === tx.id && d.type === tx.type ? { ...d, notes } : d));
+        getTransaction(tx.id, tx.type).then(
+            (full) => setNotes(full.notes ?? null),
+            () => setNotes("Non disponibili"),
+        );
     };
     const closeDetail = () => sheetRef.current?.dismiss();
 
-    const handleEdit = () => {
-        if (detail) {
-            closeDetail();
-            navigation.navigate("TxEdit", { tx: detail });
-        }
-    };
-    const handleDelete = () => {
-        Alert.alert("Eliminare transazione?", "Questa azione non è reversibile.", [
-            { text: "Annulla", style: "cancel" },
-            {
-                text: "Elimina",
-                style: "destructive",
-                onPress: async () => {
-                    if (detail) {
-                        try {
-                            await deleteTransaction(detail.id, detail.type);
-                            await onRefresh();
-                        } catch (e: any) {
-                            Alert.alert("Errore", e?.message ?? "Impossibile eliminare");
-                        }
-                    }
-                    closeDetail();
-                },
-            },
-        ]);
-    };
-
     const ListHeader = (
-        <View>
+        <View style={{ gap: 8 }}>
             <View style={styles.header}>
                 <Image
                     // eslint-disable-next-line @typescript-eslint/no-require-imports
                     source={require("../../assets/images/icon_1024x1024.webp")}
                     style={styles.logo}
-                    accessibilityLabel="Logo Synapsi"
+                    accessibilityLabel="Logo Synapsy"
                 />
-                <Text style={styles.hello} numberOfLines={1} ellipsizeMode="tail">
-                    Benvenuto, {user?.name ?? "utente"}!
+                <Text style={styles.hello} numberOfLines={1}>
+                    Benvenuto, {user?.name || "utente"}!
                 </Text>
                 <Text style={styles.subtitle}>Monitora spese ed entrate e tieni d’occhio il saldo.</Text>
             </View>
 
-            <View style={styles.actionsRow}>
-                <ActionButton icon="add-circle-outline" label="Nuova Transazione" onPress={() => {}} />
-                <ActionButton icon="refresh-circle-outline" label="Nuova Ricorrenza" onPress={() => {}} />
-                <ActionButton icon="albums-outline" label="Nuova Categoria" onPress={() => {}} />
-            </View>
+            <Button title="Nuova Transazione" icon="add-circle-outline" onPress={openCreate} />
 
-            <View style={styles.grid2}>
-                <SaldoCard value={saldo} visible={showMoney} onToggle={() => setShowMoney((v) => !v)} />
-                <TotalsCard entrate={entrate} spese={spese} visible={showMoney} />
-            </View>
-
-            <View style={styles.grid2}>
-                <View style={styles.cardHalf}>
-                    <CountsCard txCount={txs.length} catCount={cats.length} inCount={inCount} outCount={outCount} />
-                </View>
-                <View style={styles.cardHalf}>
-                    <OldestTxCard oldest={oldestStr} latest={latestStr} />
-                </View>
-            </View>
-
-            <View style={[styles.cardFull, { marginTop: 8, marginBottom: 10 }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Ionicons name="notifications-outline" size={16} color="#c7ffea" />
-                    <Text style={styles.cardTitle}>Prossimo pagamento</Text>
-                </View>
-                <Text style={styles.muted} numberOfLines={3}>
-                    {"\n"}Nessun pagamento in agenda{"\n"}-----TODO
+            <Card title="Saldo attuale">
+                <Text
+                    style={[styles.balance, { color: totals.entrate >= totals.spese ? COLORS.green : COLORS.red }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                >
+                    {money(formatEur(totals.entrate - totals.spese))}
                 </Text>
+                <Pressable
+                    onPress={() => setShowMoney((v) => !v)}
+                    style={styles.eyeBtn}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={showMoney ? "Nascondi importi" : "Mostra importi"}
+                >
+                    <Ionicons name={showMoney ? "eye-outline" : "eye-off-outline"} size={18} color={COLORS.primary} />
+                </Pressable>
+                <View style={styles.statRow}>
+                    <Stat label="Entrate" value={money(formatEur(totals.entrate))} color={COLORS.green} />
+                    <Stat label="Spese" value={money(formatEur(totals.spese))} color={COLORS.red} />
+                </View>
+            </Card>
+
+            <View style={{ flexDirection: "row", gap: 8 }}>
+                <Card title="Riepilogo (n°)" style={styles.half}>
+                    <View style={styles.statRow}>
+                        <Stat label="Transazioni" value={count(txs.length)} />
+                        <Stat label="Categorie" value={cats.length || "—"} />
+                    </View>
+                    <View style={styles.statRow}>
+                        <Stat label="Entrate" value={count(totals.inCount)} color={COLORS.green} />
+                        <Stat label="Spese" value={count(totals.outCount)} color={COLORS.red} />
+                    </View>
+                </Card>
+                <Card title="Storico" style={styles.half}>
+                    <View style={styles.statRow}>
+                        <Stat label="Ultima transazione" value={formatDate(txs[0]?.date)} />
+                    </View>
+                    <View style={styles.statRow}>
+                        <Stat label="Prima transazione" value={formatDate(txs[txs.length - 1]?.date)} />
+                    </View>
+                </Card>
             </View>
 
             <Text style={styles.section}>Ultime transazioni</Text>
         </View>
     );
 
-    const renderItem = ({ item }: { item: Transaction }) => (
-        <TransactionRow item={item} onPress={() => openDetail(item)} />
-    );
-
     return (
-        // Il Provider è già in App.tsx: questo isola lo scope dello sheet
-        <BottomSheetModalProvider>
-            <View style={{ flex: 1 }}>
-                <FlatList
-                    style={styles.list}
-                    data={latestList}
-                    keyExtractor={(t) => `${t.type}-${t.id}-${t.date}`}
-                    ListHeaderComponent={ListHeader}
-                    ListEmptyComponent={<EmptyState message="Nessuna transazione" />}
-                    ItemSeparatorComponent={() => <View style={styles.sep} />}
-                    renderItem={renderItem}
-                    refreshing={refreshing}
-                    onRefresh={onRefresh}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={styles.containerContent}
-                    ListFooterComponent={<View style={{ height: 16 }} />}
-                />
+        <Screen>
+            <FlatList
+                data={latestList}
+                keyExtractor={(t) => `${t.type}-${t.id}`}
+                ListHeaderComponent={ListHeader}
+                ListEmptyComponent={
+                    <EmptyState message="Nessuna transazione" loading={loadingTxs} error={error} onRetry={refreshTxs} />
+                }
+                renderItem={({ item }) => <RowItem item={item} onPress={() => openDetail(item)} style={styles.row} />}
+                refreshing={loadingUser || loadingTxs || loadingCats}
+                onRefresh={onRefresh}
+                contentContainerStyle={{ padding: 12, paddingBottom: 28 }}
+            />
 
-                <BottomSheetModal
-                    ref={sheetRef}
-                    index={0}
-                    snapPoints={snapPoints}
-                    backdropComponent={(p) => (
-                        <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.45} />
-                    )}
-                    backgroundStyle={{
-                        backgroundColor: COLORS.card,
-                        borderTopLeftRadius: 16,
-                        borderTopRightRadius: 16,
-                        borderWidth: 1,
-                        borderColor: COLORS.border,
-                    }}
-                    handleIndicatorStyle={{ backgroundColor: "#6b7280" }}
-                >
-                    <BottomSheetView style={{ padding: 16, gap: 8 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                                <View
-                                    style={[
-                                        styles.leadIconWrap,
-                                        {
-                                            backgroundColor:
-                                                detail?.type === "spesa"
-                                                    ? "rgba(239,68,68,0.15)"
-                                                    : "rgba(34,197,94,0.15)",
-                                        },
-                                    ]}
-                                >
-                                    {renderCategoryIcon(detail?.category?.icon, {
-                                        size: 18,
-                                        color: detail?.type === "spesa" ? "#ef4444" : "#22c55e",
-                                        nameHint: detail?.category?.name,
-                                    })}
-                                </View>
-                                <Text style={{ color: COLORS.text, fontWeight: "800" }}>
-                                    {detail?.category?.name ?? "Senza categoria"}
-                                </Text>
+            <BottomSheetModal
+                ref={sheetRef}
+                backdropComponent={(p) => (
+                    <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.6} />
+                )}
+                backgroundStyle={styles.sheet}
+                handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
+            >
+                <BottomSheetView style={{ padding: 16, paddingBottom: insets.bottom + 16, gap: 12 }}>
+                    {detail ? (
+                        <>
+                            <Text style={[TYPE.label, { color: COLORS.primary }]}>Dettaglio transazione</Text>
+                            <InfoRow label="Descrizione" value={detail.description || "—"} />
+                            <InfoRow label="Importo" value={formatSigned(detail.type, detail.amount)} mono />
+                            <InfoRow label="Data" value={formatDate(detail.date)} mono />
+                            <InfoRow label="Categoria" value={detail.category?.name ?? "Senza categoria"} />
+                            <InfoRow label="Tipo" value={detail.type === "spesa" ? "Spesa" : "Entrata"} />
+                            <InfoRow label="Note" value={detail.notes === undefined ? "…" : detail.notes || "—"} />
+                            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+                                <Button
+                                    title="Modifica"
+                                    icon="pencil"
+                                    variant="success"
+                                    style={{ flex: 1 }}
+                                    onPress={() => {
+                                        closeDetail();
+                                        openEdit(detail);
+                                    }}
+                                />
+                                <Button
+                                    title="Elimina"
+                                    icon="trash"
+                                    variant="danger"
+                                    style={{ flex: 1 }}
+                                    onPress={() => {
+                                        closeDetail();
+                                        confirmDelete(detail);
+                                    }}
+                                />
                             </View>
-                            <Pressable onPress={closeDetail} style={styles.closeBtn}>
-                                <Ionicons name="close" size={18} color="#e5e7eb" />
-                            </Pressable>
-                        </View>
-
-                        <View style={{ marginTop: 8, gap: 8 }}>
-                            <InfoRow
-                                label="Descrizione"
-                                value={detail?.description || (detail?.type === "spesa" ? "Spesa" : "Entrata") || "—"}
-                            />
-                            <InfoRow
-                                label="Importo"
-                                value={`${detail?.type === "spesa" ? "−" : "+"} ${eur(detail?.amount || 0)}`}
-                            />
-                            <InfoRow
-                                label="Data"
-                                value={detail?.date ? new Date(detail?.date).toLocaleString("it-IT") : "—"}
-                            />
-                            <InfoRow label="Tipo" value={detail?.type ?? "—"} />
-                            <InfoRow label="Note" value={detail?.notes || "—"} />
-                            <InfoRow label="ID" value={String(detail?.id ?? "—")} />
-                        </View>
-
-                        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-                            <Pressable
-                                onPress={handleEdit}
-                                style={[
-                                    styles.actionSheetBtn,
-                                    { backgroundColor: "rgba(59,130,246,0.12)", borderColor: "rgba(59,130,246,0.35)" },
-                                ]}
-                            >
-                                <Ionicons name="pencil" size={16} color="#93c5fd" />
-                                <Text style={[styles.actionSheetText, { color: "#93c5fd" }]}>Modifica</Text>
-                            </Pressable>
-                            <Pressable
-                                onPress={handleDelete}
-                                style={[
-                                    styles.actionSheetBtn,
-                                    { backgroundColor: "rgba(239,68,68,0.12)", borderColor: "rgba(239,68,68,0.35)" },
-                                ]}
-                            >
-                                <Ionicons name="trash" size={16} color="#fca5a5" />
-                                <Text style={[styles.actionSheetText, { color: "#fca5a5" }]}>Elimina</Text>
-                            </Pressable>
-                        </View>
-                    </BottomSheetView>
-                </BottomSheetModal>
-            </View>
-        </BottomSheetModalProvider>
+                        </>
+                    ) : null}
+                </BottomSheetView>
+            </BottomSheetModal>
+        </Screen>
     );
 }
 
-const COLORS = {
-    bg: "#0b1013",
-    card: "#0f1a20",
-    border: "rgba(255,255,255,0.06)",
-    text: "#eaf5ee",
-    muted: "#9fb0a9",
-    green: "#22c55e",
-    red: "#ef4444",
-};
-
 const styles = StyleSheet.create({
-    list: { flex: 1, backgroundColor: COLORS.bg },
-    containerContent: { padding: 12, flexGrow: 1 },
-
-    header: { alignItems: "center", marginBottom: 8, marginTop: 20 },
+    header: { alignItems: "center", marginVertical: 8 },
     logo: { width: 56, height: 56, borderRadius: 12, marginBottom: 6 },
     hello: { fontSize: 18, fontWeight: "800", color: COLORS.text, textAlign: "center" },
     subtitle: { marginTop: 2, color: COLORS.muted, fontSize: 12, textAlign: "center" },
 
-    actionsRow: { flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 },
-    actionBtn: {
-        flex: 1,
-        minWidth: 0,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        minHeight: 72,
-        backgroundColor: "#123327",
-        borderColor: COLORS.border,
-        borderWidth: 1,
-        borderRadius: 12,
-    },
-    actionIcon: { marginBottom: 6 },
-    actionText: { color: "#c8ffe2", fontWeight: "700", fontSize: 12, textAlign: "center", lineHeight: 14 },
+    balance: { ...TYPE.mono, fontSize: 28, fontWeight: "700" },
+    eyeBtn: { position: "absolute", top: 10, right: 12, padding: 4 },
+    half: { flex: 1, minWidth: 0 },
+    statRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+    stat: { flex: 1, minWidth: 0, gap: 2 },
+    statLabel: { color: COLORS.muted, fontSize: 11 },
+    statValue: { ...TYPE.mono, fontSize: 15, fontWeight: "700" },
 
-    grid2: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-    cardHalf: {
-        backgroundColor: COLORS.card,
-        borderColor: COLORS.border,
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 12,
-        flexBasis: "48%",
-        maxWidth: "48%",
-        position: "relative",
-    },
-
-    centerCard: {
-        flex: 1,
-        justifyContent: "center", // centra verticalmente i figli
-    },
-
-    eyeBtn: {
-        position: "absolute",
-        top: 8,
-        right: 8,
-        padding: 6,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        backgroundColor: "rgba(255,255,255,0.06)",
-    },
-    cardFull: {
-        backgroundColor: COLORS.card,
-        borderColor: COLORS.border,
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 12,
-    },
-    cardTitle: { color: COLORS.muted, fontSize: 12, fontWeight: "700", textAlign: "center" },
-    cardValueCentered: { color: COLORS.text, fontSize: 12, fontWeight: "900", marginTop: 6, textAlign: "center" },
-    cardValueXS: { color: COLORS.text, fontSize: 14, fontWeight: "800", marginTop: 4, textAlign: "center" },
-    splitValue: { color: COLORS.text, fontSize: 20, fontWeight: "900", textAlign: "center" },
-    mutedSmall: { color: COLORS.muted, fontSize: 8, textAlign: "center" },
-
-    section: { marginTop: 4, marginBottom: 6, color: COLORS.text, fontWeight: "800" },
-    muted: { color: COLORS.muted, marginTop: 4 },
-
-    quadWrap: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        marginTop: 8,
-        borderRadius: 10,
-        overflow: "hidden",
-
-        justifyContent: "center", // centro orizzontale (asse principale: row)
-        alignItems: "center", // centro verticale (asse trasversale)
-        alignContent: "center", // centra le RIGHE quando c’è wrap e spazio extra
-    },
-    quadCell: {
-        width: "50%",
-        paddingVertical: 8,
-        alignItems: "center",
-        justifyContent: "center",
-        borderColor: "rgba(255,255,255,0.07)",
-    },
-    quadTL: { borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
-    quadTR: { borderBottomWidth: StyleSheet.hairlineWidth },
-    quadBL: { borderRightWidth: StyleSheet.hairlineWidth },
-    quadBR: {},
-
-    rowCard: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingVertical: 10,
+    section: { ...TYPE.label, marginTop: 8, marginBottom: 8 },
+    row: {
         paddingHorizontal: 12,
+        marginBottom: 8,
         backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: COLORS.border,
+        borderBottomWidth: 1,
         borderRadius: 12,
     },
-    leadIconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-    rowTexts: { flex: 1, minWidth: 0, paddingRight: 8 },
-    rowTitle: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
-    rowMeta: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
 
-    amountPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, minWidth: 96, alignItems: "flex-end" },
-    amountPillPos: { backgroundColor: "rgba(34,197,94,0.10)", borderWidth: 1, borderColor: "rgba(34,197,94,0.25)" },
-    amountPillNeg: { backgroundColor: "rgba(239,68,68,0.10)", borderWidth: 1, borderColor: "rgba(239,68,68,0.25)" },
-    amountText: { fontWeight: "900", color: COLORS.text, fontSize: 13 },
-
-    pos: { color: COLORS.green },
-    neg: { color: COLORS.red },
-
-    // Sheet: bottoni azione + close
-    actionSheetBtn: {
-        flex: 1,
-        minHeight: 44,
-        borderRadius: 12,
-        borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
-        gap: 8,
-    },
-    actionSheetText: { fontWeight: "800", fontSize: 14 },
-    closeBtn: {
-        padding: 6,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.1)",
-        backgroundColor: "rgba(255,255,255,0.06)",
-    },
-
-    sep: { height: 8 },
+    infoRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    sheet: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
 });

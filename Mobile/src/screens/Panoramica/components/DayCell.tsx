@@ -13,8 +13,8 @@ interface Props {
 }
 
 export default function DayCell({ day, income, expense, max, onPress }: Props) {
-    const inH = max ? Math.min(1, income / max) * 40 : 0;
-    const outH = max ? Math.min(1, expense / max) * 40 : 0;
+    const inH = max ? Math.min(1, income / max) * 22 : 0;
+    const outH = max ? Math.min(1, expense / max) * 22 : 0;
     const today = isSameDay(day.date, new Date());
     return (
         <Pressable

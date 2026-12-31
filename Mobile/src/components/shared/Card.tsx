@@ -1,26 +1,29 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { COLORS, TYPE } from '@/theme/tokens';
 
 type Props = {
   children: React.ReactNode;
-  style?: ViewStyle;
+  title?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
-const Card: React.FC<Props> = ({ children, style }) => (
-  <View style={[styles.card, style]}>{children}</View>
+const Card: React.FC<Props> = ({ children, title, style }) => (
+  <View style={[styles.card, style]}>
+    {title ? <Text style={styles.title}>{title}</Text> : null}
+    {children}
+  </View>
 );
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    marginVertical: 8,
+    backgroundColor: COLORS.card,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
+  title: { ...TYPE.label, color: COLORS.primary, marginBottom: 6 },
 });
 
 export default Card;

@@ -1,27 +1,31 @@
 // React Navigation: AuthStack + AppTabs (Home • Panoramica • [+] • Liste • Profilo)
-// + Schermata modale: TxEdit
+// Il + apre la modale "nuova transazione" sopra la schermata corrente
 import React from "react";
-import { Pressable, Platform } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
+import { Pressable, Platform, StatusBar } from "react-native";
+import { NavigationContainer, DarkTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator, BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useTransactionForm } from "../context/TransactionFormContext";
+import { COLORS, TYPE } from "../theme/tokens";
 
 import Home from "../screens/Home";
 import Panoramica from "../screens/Panoramica";
-import QuickAdd from "../screens/QuickAdd";
 import Liste from "../screens/Liste";
 import Profile from "../screens/Profile";
-import TransactionsList from "../screens/Liste/TransactionsList";
 import Login from "../screens/Login";
-import EditTransaction from "../screens/EditTransaction";
+
+// Il + non ha una schermata propria
+const NoScreen = () => null;
 
 function BigMintAddButton(props: BottomTabBarButtonProps) {
+    const { openCreate } = useTransactionForm();
     return (
         <Pressable
             {...props}
-            onPress={props.onPress}
+            onPress={openCreate}
             style={({ pressed }) => [
                 {
                     justifyContent: "center",
@@ -30,7 +34,7 @@ function BigMintAddButton(props: BottomTabBarButtonProps) {
                     width: 64,
                     height: 64,
                     borderRadius: 999,
-                    backgroundColor: "#22c08a",
+                    backgroundColor: COLORS.primary,
                     ...(Platform.OS === "ios"
                         ? {
                               shadowColor: "#000",
@@ -43,9 +47,9 @@ function BigMintAddButton(props: BottomTabBarButtonProps) {
                 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Aggiungi"
+            accessibilityLabel="Aggiungi transazione"
         >
-            <Ionicons name="add" size={28} color="#fff" />
+            <Ionicons name="add" size={28} color={COLORS.onPrimary} />
         </Pressable>
     );
 }
@@ -53,22 +57,37 @@ function BigMintAddButton(props: BottomTabBarButtonProps) {
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Header e sfondi scuri per tutte le schermate
+const navigationTheme = {
+    ...DarkTheme,
+    colors: {
+        ...DarkTheme.colors,
+        primary: COLORS.primary,
+        background: COLORS.bg,
+        card: COLORS.bg,
+        text: COLORS.text,
+        border: COLORS.border,
+    },
+};
+
 function AppTabs() {
+    // Spazio per la home indicator di iPhone
+    const bottom = Math.max(useSafeAreaInsets().bottom, 8);
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
                 headerShown: false,
                 tabBarShowLabel: true,
-                tabBarActiveTintColor: "#22c08a",
-                tabBarInactiveTintColor: "#94a3b8",
+                tabBarActiveTintColor: COLORS.primary,
+                tabBarInactiveTintColor: COLORS.muted,
                 tabBarStyle: {
-                    backgroundColor: "#0b0f12",
-                    borderTopColor: "rgba(255,255,255,0.08)",
-                    height: 64,
-                    paddingBottom: Platform.OS === "ios" ? 10 : 8,
+                    backgroundColor: COLORS.bg,
+                    borderTopColor: COLORS.border,
+                    height: 56 + bottom,
+                    paddingBottom: bottom,
                     paddingTop: 6,
                 },
-                tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+                tabBarLabelStyle: { ...TYPE.mono, fontSize: 10, fontWeight: "600" },
                 tabBarIcon: ({ color, size, focused }) => {
                     switch (route.name) {
                         case "Home":
@@ -95,7 +114,7 @@ function AppTabs() {
             <Tab.Screen name="Panoramica" component={Panoramica} options={{ title: "Panoramica" }} />
             <Tab.Screen
                 name="QuickAdd"
-                component={QuickAdd}
+                component={NoScreen}
                 options={{
                     title: "",
                     tabBarLabel: "",
@@ -103,7 +122,7 @@ function AppTabs() {
                     tabBarButton: (props) => <BigMintAddButton {...props} />,
                 }}
             />
-            <Tab.Screen name="Liste" component={Liste} options={{ title: "Liste" }} />
+            <Tab.Screen name="Liste" component={Liste} options={{ title: "Transazioni", tabBarLabel: "Liste", headerShown: true }} />
             <Tab.Screen name="Profilo" component={Profile} options={{ title: "Profilo" }} />
         </Tab.Navigator>
     );
@@ -112,22 +131,11 @@ function AppTabs() {
 export default function Navigation() {
     const { token } = useAuth();
     return (
-        <NavigationContainer>
+        <NavigationContainer theme={navigationTheme}>
+            <StatusBar barStyle="light-content" />
             <Stack.Navigator screenOptions={{ headerShown: false }}>
                 {token ? (
-                    <>
-                        <Stack.Screen name="AppTabs" component={AppTabs} />
-                        <Stack.Screen
-                            name="TransactionsList"
-                            component={TransactionsList}
-                            options={{ headerShown: true, title: 'Transazioni' }}
-                        />
-                        <Stack.Screen
-                            name="TxEdit"
-                            component={EditTransaction}
-                            options={{ headerShown: true, title: "Modifica transazione", presentation: "modal" }}
-                        />
-                    </>
+                    <Stack.Screen name="AppTabs" component={AppTabs} />
                 ) : (
                     <Stack.Screen name="Login" component={Login} />
                 )}

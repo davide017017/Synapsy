@@ -1,7 +1,5 @@
-import 'dotenv/config';
-
 export default {
-  name: 'Synapsi Mobile',
+  name: 'Synapsy',
   slug: 'synapsi-mobile',
   version: '1.0.0',
   orientation: 'portrait',

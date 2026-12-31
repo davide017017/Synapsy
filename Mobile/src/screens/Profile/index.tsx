@@ -1,60 +1,50 @@
-import React, { useRef, useState } from "react";
-import { View, Text, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import React from "react";
+import { Alert, View, Text, ScrollView } from "react-native";
+import { useAuth } from "@/context/AuthContext";
 import { useUser } from "@/context/UserContext";
+import Button from "@/components/shared/Button";
+import Card from "@/components/shared/Card";
+import Screen from "@/components/shared/Screen";
 import Row from "./components/Row";
-import AvatarPickerSheet from "./components/AvatarPickerSheet";
-import ThemePickerSheet from "./components/ThemePickerSheet";
 import { styles } from "./styles";
 
 export default function Profile() {
-    const { profile, update } = useUser();
-    const avatarRef = useRef<BottomSheetModal>(null);
-    const themeRef = useRef<BottomSheetModal>(null);
-    const [theme, setTheme] = useState("default");
+    const { profile } = useUser();
+    const { logout } = useAuth();
 
     const demo = profile?.email === "demo@synapsy.app";
-    const openAvatar = () => avatarRef.current?.present();
-    const openTheme = () => themeRef.current?.present();
+
+    const initial = (profile?.name || profile?.username || profile?.email || "S").trim().charAt(0).toUpperCase();
+
+    const confirmLogout = () =>
+        Alert.alert("Uscire da Synapsy?", undefined, [
+            { text: "Annulla", style: "cancel" },
+            { text: "Esci", style: "destructive", onPress: logout },
+        ]);
 
     return (
-        <View style={styles.root}>
-            {demo && (
-                <View style={styles.banner}>
-                    <Text style={styles.bannerText}>Demo user: modifiche disabilitate</Text>
+        <Screen>
+            <ScrollView contentContainerStyle={styles.content}>
+                <View>
+                    <Text style={styles.title}>Profilo</Text>
+                    <Text style={styles.subtitle}>{"// account settings · user config"}</Text>
                 </View>
-            )}
-            <Pressable onPress={openAvatar} style={styles.avatarBtn}>
-                <Ionicons name={(profile?.avatar as any) || "person-circle"} size={80} color="#eaf5ee" />
-            </Pressable>
-            <View style={styles.section}>
-                <Row label="Nome" value={profile?.name || ""} editable={!demo} onSave={(v) => update?.({ name: v })} />
-                <Row
-                    label="Cognome"
-                    value={profile?.surname || ""}
-                    editable={!demo}
-                    onSave={(v) => update?.({ surname: v })}
-                />
-                <Row
-                    label="Username"
-                    value={profile?.username || ""}
-                    editable={!demo}
-                    onSave={(v) => update?.({ username: v })}
-                />
-                <Row
-                    label="Email"
-                    value={profile?.email || ""}
-                    editable={!demo}
-                    onSave={(v) => update?.({ email: v })}
-                />
-                <Pressable onPress={openTheme} style={({ pressed }) => [styles.row, pressed && { opacity: 0.96 }]}>
-                    <Text style={styles.rowLabel}>Tema</Text>
-                    <Text style={styles.rowValue}>{theme}</Text>
-                </Pressable>
-            </View>
-            <AvatarPickerSheet ref={avatarRef} />
-            <ThemePickerSheet ref={themeRef} onPick={(t) => setTheme(t)} />
-        </View>
+                {demo && (
+                    <View style={styles.banner}>
+                        <Text style={styles.bannerText}>Questo è un account demo. I dati del profilo non possono essere modificati.</Text>
+                    </View>
+                )}
+                <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{initial}</Text>
+                </View>
+                <Card style={styles.section}>
+                    <Row label="Nome" value={profile?.name} />
+                    <Row label="Cognome" value={profile?.surname} />
+                    <Row label="Username" value={profile?.username} />
+                    <Row label="Email" value={profile?.email} last />
+                </Card>
+                <Button title="Esci" icon="log-out-outline" variant="danger" onPress={confirmLogout} />
+            </ScrollView>
+        </Screen>
     );
 }

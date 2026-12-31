@@ -1,51 +1,63 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { Pressable, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Transaction } from '@/features/transactions/types';
 import { renderCategoryIcon } from '@/utils/categoryIcons';
-import { eur, fmtDate, tintFromHex } from '../utils';
+import { readableColor, withAlpha } from '@/utils/color';
+import { formatDate, formatSigned } from '@/utils/format';
 import { styles, COLORS } from '../styles';
 
 interface Props {
     item: Transaction;
-    onActions: () => void;
+    onPress?: () => void;
+    onActions?: () => void;
+    style?: StyleProp<ViewStyle>;
 }
 
-const RowItem = React.memo(({ item, onActions }: Props) => {
+const RowItem = React.memo(({ item, onPress, onActions, style }: Props) => {
     const isExpense = item.type === 'spesa';
-    const color = item.category?.color || (isExpense ? COLORS.red : COLORS.green);
-    const bg = tintFromHex(item.category?.color, 0.15, isExpense ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)');
-    const sign = isExpense ? '-' : '+';
-    return (
-        <View style={styles.row}>
-            <View style={[styles.leadIconWrap, { backgroundColor: bg }]}> 
+    const typeColor = isExpense ? COLORS.red : COLORS.green;
+    const color = readableColor(item.category?.color, typeColor);
+    const content = (
+        <>
+            <View style={[styles.leadIconWrap, { backgroundColor: withAlpha(color, 0.15) }]}>
                 {renderCategoryIcon(item.category?.icon, { size: 18, color, nameHint: item.category?.name })}
             </View>
             <View style={styles.rowTexts}>
-                <Text style={styles.rowTitle} numberOfLines={1} ellipsizeMode="tail">
+                <Text style={styles.rowTitle} numberOfLines={1}>
                     {item.description || (isExpense ? 'Spesa' : 'Entrata')}
                 </Text>
-                <Text style={styles.rowMeta} numberOfLines={1} ellipsizeMode="tail">
-                    {fmtDate(item.date)} · {item.category?.name || '—'}
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                    <Text style={styles.rowDate}>{formatDate(item.date)}</Text> · {item.category?.name || '—'}
                 </Text>
             </View>
-            <View
-                style={[
-                    styles.amountPill,
-                    { backgroundColor: isExpense ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)' },
-                ]}
-            >
-                <Text
-                    style={[styles.amountText, { color: isExpense ? COLORS.red : COLORS.green }]}
-                    numberOfLines={1}
+            <Text style={[styles.amount, { color: typeColor }]} numberOfLines={1}>
+                {formatSigned(item.type, item.amount)}
+            </Text>
+            {onActions ? (
+                <Pressable
+                    onPress={onActions}
+                    style={styles.editBtn}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Azioni"
                 >
-                    {sign} {eur(item.amount)}
-                </Text>
-            </View>
-            <Pressable onPress={onActions} style={styles.editBtn} hitSlop={10}>
-                <Ionicons name="ellipsis-vertical" size={16} color={COLORS.muted} />
-            </Pressable>
-        </View>
+                    <Ionicons name="ellipsis-vertical" size={16} color={COLORS.muted} />
+                </Pressable>
+            ) : null}
+        </>
+    );
+
+    // Senza onPress la riga non è un pulsante: così "Azioni" resta raggiungibile da VoiceOver
+    if (!onPress) return <View style={[styles.row, style]}>{content}</View>;
+    return (
+        <Pressable
+            onPress={onPress}
+            style={({ pressed }) => [styles.row, style, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+        >
+            {content}
+        </Pressable>
     );
 });
 

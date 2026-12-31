@@ -1,36 +1,48 @@
 import { api } from "@/lib/api";
-import { asListFromSpese, asListFromEntrate } from "./shape";
-import type { Transaction } from "./types";
+import { asTransaction, asTransactionList } from "./shape";
+import type { Transaction, TxType } from "./types";
 
-type TxType = "entrata" | "spesa";
 const basePath = (type: TxType) => (type === "spesa" ? "/spese" : "/entrate");
 
-export async function listTransactions(page = 1, perPage = 20): Promise<Transaction[]> {
-    const params = { page, per_page: perPage };
-    const [spese, entrate] = await Promise.all([
-        api.get(basePath("spesa"), { params }),
-        api.get(basePath("entrata"), { params }),
-    ]);
-
-    const merged: Transaction[] = [...asListFromSpese(spese.data), ...asListFromEntrate(entrate.data)];
-
-    return merged.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-}
-
-// UPDATE: patch su /spese/:id oppure /entrate/:id
-// payload: qualunque subset (description, amount, notes, date, category_id)
-export type UpdateTxPayload = Partial<{
+export type TxPayload = {
     description: string;
     amount: number;
-    notes: string;
-    date: string; // ISO
-    category_id: string | number;
-}>;
+    date: string; // YYYY-MM-DD
+    category_id: number;
+    notes: string | null;
+};
 
-export async function updateTransaction(id: string | number, type: TxType, payload: UpdateTxPayload): Promise<void> {
-    await api.patch(`${basePath(type)}/${id}`, payload);
+// Tutti i movimenti, come nella PWA. La risposta non contiene le note: vedi getTransaction
+export async function listTransactions(): Promise<Transaction[]> {
+    const r = await api.get("/financialoverview", { params: { sort: "-date" } });
+    return asTransactionList(r.data);
 }
 
-export async function deleteTransaction(id: string | number, type: TxType): Promise<void> {
+export async function getTransaction(id: number, type: TxType): Promise<Transaction> {
+    const r = await api.get(`${basePath(type)}/${id}`);
+    return asTransaction(r.data, type);
+}
+
+export async function createTransaction(type: TxType, payload: TxPayload): Promise<void> {
+    await api.post(basePath(type), payload);
+}
+
+export async function updateTransaction(tx: Transaction, type: TxType, payload: TxPayload): Promise<void> {
+    if (type === tx.type) {
+        await api.put(`${basePath(type)}/${tx.id}`, payload);
+        return;
+    }
+    // Spese ed entrate sono risorse diverse: prima si crea la nuova, poi si elimina la vecchia,
+    // così un errore non fa perdere il movimento
+    const created = await api.post(basePath(type), payload);
+    try {
+        await deleteTransaction(tx.id, tx.type);
+    } catch (e) {
+        await deleteTransaction(created.data.id, type).catch(() => undefined);
+        throw e;
+    }
+}
+
+export async function deleteTransaction(id: number, type: TxType): Promise<void> {
     await api.delete(`${basePath(type)}/${id}`);
 }
