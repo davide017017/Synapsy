@@ -75,30 +75,30 @@ export default function TransactionsList() {
                     borderWidth: 1,
                     borderColor: COLORS.border,
                 }}
-                handleIndicatorStyle={{ backgroundColor: '#6b7280' }}
+                handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
             >
                 <BottomSheetView style={{ padding: 16, gap: 10 }}>
                     <Pressable
                         onPress={handleEdit}
                         style={({ pressed }) => [
                             styles.actionRow,
-                            { backgroundColor: 'rgba(59,130,246,0.12)', borderColor: 'rgba(59,130,246,0.35)' },
+                            { backgroundColor: COLORS.greenSoft, borderColor: COLORS.greenBorder },
                             pressed && { opacity: 0.96 },
                         ]}
                     >
-                        <Ionicons name="pencil" size={16} color="#93c5fd" />
-                        <Text style={{ color: '#93c5fd', fontWeight: '700' }}>Modifica</Text>
+                        <Ionicons name="pencil" size={16} color={COLORS.primary} />
+                        <Text style={{ color: COLORS.primary, fontWeight: '700' }}>Modifica</Text>
                     </Pressable>
                     <Pressable
                         onPress={handleDelete}
                         style={({ pressed }) => [
                             styles.actionRow,
-                            { backgroundColor: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.35)' },
+                            { backgroundColor: COLORS.redSoft, borderColor: COLORS.redBorder },
                             pressed && { opacity: 0.96 },
                         ]}
                     >
-                        <Ionicons name="trash" size={16} color="#fca5a5" />
-                        <Text style={{ color: '#fca5a5', fontWeight: '700' }}>Elimina</Text>
+                        <Ionicons name="trash" size={16} color={COLORS.red} />
+                        <Text style={{ color: COLORS.red, fontWeight: '700' }}>Elimina</Text>
                     </Pressable>
                 </BottomSheetView>
             </BottomSheetModal>

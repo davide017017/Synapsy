@@ -13,45 +13,23 @@ import {
     Pressable,
     Platform,
     Switch,
+    type TextInputInstance,
 } from "react-native";
 import { useForm, Controller } from "react-hook-form";
-import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { shadowLg, shadowMd, shadowSm } from "../ui/shadow";
+import Button from "../components/shared/Button";
+import { COLORS } from "../theme/tokens";
+import { shadowLg, shadowSm } from "../ui/shadow";
 import { useAuth } from "../context/AuthContext";
 
 type FormData = { email: string; password: string };
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
-type GButtonProps = {
-    title: string;
-    icon: IoniconName;
-    colors?: [string, string];
-    onPress: () => void;
-    disabled?: boolean;
-    style?: any;
-};
-function GradientButton({ title, icon, colors = ["#0d8f6e", "#49c0a2"], onPress, disabled, style }: GButtonProps) {
-    return (
-        <Pressable
-            onPress={() => {
-                if (!disabled) onPress();
-            }}
-            style={({ pressed }) => [{ opacity: disabled ? 0.7 : pressed ? 0.9 : 1 }, style]}
-            accessibilityRole="button"
-            accessibilityLabel={title}
-        >
-            <LinearGradient colors={colors} start={{ x: 0.05, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gbtn}>
-                <Ionicons name={icon} size={18} color="#fff" />
-                <Text style={styles.gbtnText}>{title}</Text>
-            </LinearGradient>
-        </Pressable>
-    );
-}
-
 export default function Login() {
     const { login } = useAuth();
-    const pwdRef = useRef<TextInput>(null);
+    const insets = useSafeAreaInsets();
+    const pwdRef = useRef<TextInputInstance>(null);
 
     const [serverError, setServerError] = useState<string | null>(null);
     const [showReg, setShowReg] = useState(false);
@@ -66,7 +44,7 @@ export default function Login() {
         handleSubmit,
         formState: { errors, isSubmitting },
     } = useForm<FormData>({
-        defaultValues: { email: "test@example.com", password: "" },
+        defaultValues: { email: "", password: "" },
         mode: "onChange",
     });
 
@@ -97,10 +75,10 @@ export default function Login() {
             <View style={styles.overlay} pointerEvents="none" />
 
             <View style={styles.card}>
-                <Text style={styles.title}>Accedi a Synapsi</Text>
+                <Text style={styles.title}>Accedi a Synapsy</Text>
 
                 <View style={styles.inputWrap}>
-                    <Ionicons name="mail-outline" size={18} color="#111827" style={styles.inputIcon} />
+                    <Ionicons name="mail-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
                     <Controller
                         control={control}
                         name="email"
@@ -116,8 +94,8 @@ export default function Login() {
                                 autoCapitalize="none"
                                 autoComplete="email"
                                 keyboardType="email-address"
-                                placeholder="test@example.com"
-                                placeholderTextColor="#9aa1aa"
+                                placeholder="user@domain.com"
+                                placeholderTextColor={COLORS.muted}
                                 returnKeyType="next"
                                 onSubmitEditing={() => pwdRef.current?.focus()}
                                 style={[styles.input, { paddingLeft: 42 }, errors.email && styles.inputError]}
@@ -128,7 +106,7 @@ export default function Login() {
                 {errors.email ? <Text style={styles.error}>{errors.email.message}</Text> : null}
 
                 <View style={styles.inputWrap}>
-                    <Ionicons name="lock-closed-outline" size={18} color="#111827" style={styles.inputIcon} />
+                    <Ionicons name="lock-closed-outline" size={18} color={COLORS.muted} style={styles.inputIcon} />
 
                     <Controller
                         control={control}
@@ -148,9 +126,9 @@ export default function Login() {
                                 textContentType="password"
                                 secureTextEntry={!showPwd}
                                 placeholder="Password"
-                                placeholderTextColor="#9aa1aa"
+                                placeholderTextColor={COLORS.muted}
                                 returnKeyType="done"
-                                onSubmitEditing={onSubmit}
+                                onSubmitEditing={() => onSubmit()}
                                 style={[
                                     styles.input,
                                     { paddingLeft: 42, paddingRight: 42 }, // spazio per icona destra
@@ -167,7 +145,7 @@ export default function Login() {
                         accessibilityRole="button"
                         accessibilityLabel={showPwd ? "Nascondi password" : "Mostra password"}
                     >
-                        <Ionicons name={eyeIcon} size={18} color="#6b7280" />
+                        <Ionicons name={eyeIcon} size={18} color={COLORS.muted} />
                     </Pressable>
                 </View>
                 {errors.password ? <Text style={styles.error}>{errors.password.message}</Text> : null}
@@ -176,15 +154,15 @@ export default function Login() {
                     <Switch
                         value={remember}
                         onValueChange={setRemember}
-                        trackColor={{ false: "#2e2e2e", true: "#176b54" }}
-                        thumbColor={remember ? "#32d4a4" : "#bfbfbf"}
+                        trackColor={{ false: COLORS.border, true: COLORS.primaryDark }}
+                        thumbColor={remember ? COLORS.primary : COLORS.muted}
                     />
                     <Text style={styles.rememberText}>Ricorda la mia e-mail</Text>
                 </View>
 
                 {serverError ? <Text style={[styles.error, { marginTop: 6 }]}>{serverError}</Text> : null}
 
-                <GradientButton
+                <Button
                     title={isSubmitting ? "Accesso…" : "Accedi"}
                     icon="enter-outline"
                     onPress={() => {
@@ -201,7 +179,7 @@ export default function Login() {
                         style={styles.secondaryLinkRow}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="lock-closed" size={14} color="#22c08a" />
+                        <Ionicons name="lock-closed" size={14} color={COLORS.primary} />
                         <Text style={styles.secondaryLink}> Password dimenticata?</Text>
                     </Pressable>
 
@@ -216,15 +194,15 @@ export default function Login() {
                 </View>
             </View>
 
-            <GradientButton
-                title="Accedi come demo"
+            <Button
+                title="Entra come Demo"
                 icon="key-outline"
                 onPress={handleDemoLogin}
-                colors={["#b3126a", "#ff678f"]}
+                variant="outline"
                 style={styles.demoWrapper}
             />
 
-            <View style={styles.legalBar} pointerEvents="box-none">
+            <View style={[styles.legalBar, { bottom: insets.bottom + 12 }]} pointerEvents="box-none">
                 <Pressable style={styles.pill}>
                     <Ionicons name="shield-checkmark-outline" size={14} color="#d1d5db" />
                     <Text style={styles.pillText}> Privacy</Text>
@@ -239,8 +217,8 @@ export default function Login() {
                 <View style={styles.modalBackdrop} pointerEvents="box-none">
                     <View style={styles.modalCard}>
                         <Text style={styles.modalTitle}>Registrazione</Text>
-                        <Text style={styles.modalBody}>TODO: form di registrazione</Text>
-                        <GradientButton title="Chiudi" icon="close-outline" onPress={() => setShowReg(false)} />
+                        <Text style={styles.modalBody}>La registrazione non è disponibile in questo prototipo. Puoi provare l’app con l’accesso demo.</Text>
+                        <Button title="Chiudi" icon="close-outline" onPress={() => setShowReg(false)} />
                     </View>
                 </View>
             </Modal>
@@ -250,9 +228,9 @@ export default function Login() {
                     <View style={styles.modalCard}>
                         <Text style={styles.modalTitle}>Recupero password</Text>
                         <Text style={styles.modalBody}>
-                            TODO: inserisci la tua e-mail e riceverai un link per reimpostare la password.
+                            Il recupero della password non è disponibile in questo prototipo.
                         </Text>
-                        <GradientButton title="Chiudi" icon="close-outline" onPress={() => setShowForgot(false)} />
+                        <Button title="Chiudi" icon="close-outline" onPress={() => setShowForgot(false)} />
                     </View>
                 </View>
             </Modal>
@@ -264,7 +242,7 @@ const styles = StyleSheet.create({
     root: { flex: 1, alignItems: "center", justifyContent: "center" },
 
     bgWrap: {
-        ...StyleSheet.absoluteFillObject, // wrapper assoluto non interattivo
+        ...StyleSheet.absoluteFill, // wrapper assoluto non interattivo
     },
 
     // sfondo pieno — non interattivo
@@ -276,7 +254,7 @@ const styles = StyleSheet.create({
 
     // overlay scuro pieno — non interattivo
     overlay: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         backgroundColor: "rgba(0,0,0,0.6)",
     },
 
@@ -284,15 +262,15 @@ const styles = StyleSheet.create({
         width: "92%",
         maxWidth: 520,
         padding: 18,
-        borderRadius: 18,
+        borderRadius: 12,
         backgroundColor: "rgba(0,0,0,0.55)",
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.08)",
+        borderColor: COLORS.border,
         ...shadowLg,
     },
 
     title: {
-        color: "#eaf5ee",
+        color: COLORS.text,
         fontSize: 22,
         fontWeight: "800",
         textAlign: "center",
@@ -311,9 +289,9 @@ const styles = StyleSheet.create({
 
     input: {
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.14)",
-        backgroundColor: "rgba(255,255,255,0.95)",
-        color: "#111827",
+        borderColor: COLORS.border,
+        backgroundColor: COLORS.bg,
+        color: COLORS.text,
         borderRadius: 12,
         paddingVertical: 12,
         paddingHorizontal: 12,
@@ -328,34 +306,22 @@ const styles = StyleSheet.create({
         zIndex: 2,
     },
 
-    inputError: { borderColor: "#ef4444" },
-    error: { color: "#fca5a5", fontSize: 12, marginTop: 4 },
+    inputError: { borderColor: COLORS.red },
+    error: { color: COLORS.red, fontSize: 12, marginTop: 4 },
 
     rememberRow: { marginTop: 10, flexDirection: "row", alignItems: "center", gap: 10 },
-    rememberText: { color: "#d1fae5", fontSize: 12 },
-
-    gbtn: {
-        height: 44,
-        borderRadius: 999,
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
-        gap: 8,
-        ...shadowMd,
-    },
-    gbtnText: { color: "#fff", fontWeight: "700" },
+    rememberText: { color: COLORS.muted, fontSize: 12 },
 
     secondaryRow: { marginTop: 12, alignItems: "center" },
-    secondaryText: { color: "#e5f3ee", fontSize: 12 },
+    secondaryText: { color: COLORS.muted, fontSize: 12 },
     secondaryLinkRow: { flexDirection: "row", alignItems: "center" },
-    secondaryLink: { color: "#22c08a", fontWeight: "700" },
+    secondaryLink: { color: COLORS.primary, fontWeight: "700" },
 
     // bottone demo sotto la card
     demoWrapper: { width: "92%", maxWidth: 520, marginTop: 16 },
 
     legalBar: {
         position: "absolute",
-        bottom: 20,
         flexDirection: "row",
         gap: 12,
     },
@@ -380,14 +346,14 @@ const styles = StyleSheet.create({
     modalCard: {
         width: "100%",
         maxWidth: 480,
-        borderRadius: 16,
-        backgroundColor: "#0b0f12",
+        borderRadius: 12,
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.08)",
+        borderColor: COLORS.border,
         padding: 16,
         gap: 12,
         ...shadowSm,
     },
-    modalTitle: { color: "#eaf5ee", fontSize: 18, fontWeight: "800" },
-    modalBody: { color: "#d1d5db" },
+    modalTitle: { color: COLORS.text, fontSize: 18, fontWeight: "800" },
+    modalBody: { color: COLORS.muted },
 });

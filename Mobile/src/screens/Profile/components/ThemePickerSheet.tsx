@@ -23,7 +23,7 @@ const ThemePickerSheet = forwardRef<BottomSheetModal, Props>(({ onPick }, ref) =
                 borderWidth: 1,
                 borderColor: COLORS.border,
             }}
-            handleIndicatorStyle={{ backgroundColor: '#6b7280' }}
+            handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
         >
             <BottomSheetView style={{ padding: 16, gap: 12 }}>
                 {THEMES.map((t) => (

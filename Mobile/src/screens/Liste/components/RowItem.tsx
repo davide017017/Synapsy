@@ -8,13 +8,13 @@ import { styles, COLORS } from '../styles';
 
 interface Props {
     item: Transaction;
-    onActions: () => void;
+    onActions?: () => void;
 }
 
 const RowItem = React.memo(({ item, onActions }: Props) => {
     const isExpense = item.type === 'spesa';
     const color = item.category?.color || (isExpense ? COLORS.red : COLORS.green);
-    const bg = tintFromHex(item.category?.color, 0.15, isExpense ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)');
+    const bg = tintFromHex(item.category?.color, 0.15, isExpense ? COLORS.redSoft : COLORS.greenSoft);
     const sign = isExpense ? '-' : '+';
     return (
         <View style={styles.row}>
@@ -32,7 +32,7 @@ const RowItem = React.memo(({ item, onActions }: Props) => {
             <View
                 style={[
                     styles.amountPill,
-                    { backgroundColor: isExpense ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)' },
+                    { backgroundColor: isExpense ? COLORS.redSoft : COLORS.greenSoft },
                 ]}
             >
                 <Text
@@ -42,9 +42,17 @@ const RowItem = React.memo(({ item, onActions }: Props) => {
                     {sign} {eur(item.amount)}
                 </Text>
             </View>
-            <Pressable onPress={onActions} style={styles.editBtn} hitSlop={10}>
-                <Ionicons name="ellipsis-vertical" size={16} color={COLORS.muted} />
-            </Pressable>
+            {onActions ? (
+                <Pressable
+                    onPress={onActions}
+                    style={styles.editBtn}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Azioni"
+                >
+                    <Ionicons name="ellipsis-vertical" size={16} color={COLORS.muted} />
+                </Pressable>
+            ) : null}
         </View>
     );
 });

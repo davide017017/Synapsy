@@ -11,6 +11,7 @@ import { useTransactions } from '@/context/TransactionsContext';
 import { useCategories } from '@/context/CategoriesContext';
 import type { Transaction } from '@/features/transactions/types';
 import type { Category } from '@/features/categories/types';
+import Button from '@/components/shared/Button';
 import { renderCategoryIcon } from '@/utils/categoryIcons';
 import { parseAmount, tintFromHex, fmtDate } from './utils';
 import { COLORS, styles } from './styles';
@@ -81,11 +82,11 @@ export default function EditTransaction() {
         }
     });
 
-    const catColor = pickedCategory?.color || (tx?.type === "spesa" ? "#ef4444" : "#22c55e");
+    const catColor = pickedCategory?.color || (tx?.type === "spesa" ? COLORS.red : COLORS.green);
     const catBg = tintFromHex(
         pickedCategory?.color,
         0.15,
-        tx?.type === "spesa" ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)",
+        tx?.type === "spesa" ? COLORS.redSoft : COLORS.greenSoft,
     );
 
     const dateLabel = fmtDate(pickedDateIso);
@@ -118,7 +119,7 @@ export default function EditTransaction() {
                             onChangeText={onChange}
                             onBlur={onBlur}
                             placeholder="Es. Spesa supermercato"
-                            placeholderTextColor="#9aa1aa"
+                            placeholderTextColor={COLORS.muted}
                             style={styles.input}
                         />
                     )}
@@ -135,7 +136,7 @@ export default function EditTransaction() {
                             onBlur={onBlur}
                             keyboardType="decimal-pad"
                             placeholder="0,00"
-                            placeholderTextColor="#9aa1aa"
+                            placeholderTextColor={COLORS.muted}
                             style={styles.input}
                         />
                     )}
@@ -156,7 +157,7 @@ export default function EditTransaction() {
                     <Text style={styles.selectText} numberOfLines={1}>
                         {pickedCategory?.name ?? tx?.category?.name ?? "Scegli categoria"}
                     </Text>
-                    <Ionicons name="chevron-down" size={16} color="#9fb0a9" />
+                    <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
                 </Pressable>
 
                 <Text style={styles.label}>Data</Text>
@@ -171,7 +172,7 @@ export default function EditTransaction() {
                                     onChangeText={onChange}
                                     onBlur={onBlur}
                                     placeholder="2024-01-01T12:00:00"
-                                    placeholderTextColor="#9aa1aa"
+                                    placeholderTextColor={COLORS.muted}
                                     style={styles.input}
                                 />
                                 <Text style={{ color: COLORS.muted, fontSize: 11, marginTop: 2 }}>
@@ -186,12 +187,13 @@ export default function EditTransaction() {
                             onPress={() => setShowDatePicker(true)}
                             style={({ pressed }) => [styles.selectBtn, pressed && { opacity: 0.96 }]}
                         >
-                            <Ionicons name="calendar-outline" size={16} color="#9fb0a9" />
+                            <Ionicons name="calendar-outline" size={16} color={COLORS.muted} />
                             <Text style={styles.selectText}>{dateLabel}</Text>
                         </Pressable>
                         {showDatePicker && (
                             <DateTimePicker
                                 mode="datetime"
+                                themeVariant="dark"
                                 display={Platform.OS === 'ios' ? 'inline' : 'default'}
                                 value={pickedDateIso ? new Date(pickedDateIso) : new Date()}
                                 onChange={onChangeDate}
@@ -210,21 +212,20 @@ export default function EditTransaction() {
                             onChangeText={onChange}
                             onBlur={onBlur}
                             placeholder="Aggiungi note (opzionale)"
-                            placeholderTextColor="#9aa1aa"
+                            placeholderTextColor={COLORS.muted}
                             style={[styles.input, { height: 90, textAlignVertical: "top" }]}
                             multiline
                         />
                     )}
                 />
 
-                <Pressable
-                    onPress={onSubmit}
-                    style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.95 }]}
+                <Button
+                    title={isSubmitting ? "Salvo…" : "Salva"}
+                    icon="save-outline"
+                    onPress={() => onSubmit()}
                     disabled={isSubmitting}
-                >
-                    <Ionicons name="save-outline" size={16} color="#fff" />
-                    <Text style={styles.saveText}>{isSubmitting ? "Salvo…" : "Salva"}</Text>
-                </Pressable>
+                    style={{ marginTop: 6 }}
+                />
             </View>
 
             <BottomSheetModal
@@ -241,12 +242,12 @@ export default function EditTransaction() {
                     borderWidth: 1,
                     borderColor: COLORS.border,
                 }}
-                handleIndicatorStyle={{ backgroundColor: "#6b7280" }}
+                handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
             >
                 <BottomSheetView style={{ padding: 12, gap: 8 }}>
                     <Text style={{ color: COLORS.text, fontWeight: "800", marginBottom: 6 }}>Seleziona categoria</Text>
                     {categories.map((c) => {
-                        const color = c.color || "#22c55e";
+                        const color = c.color || COLORS.green;
                         const bg = tintFromHex(c.color, 0.15, "rgba(255,255,255,0.06)");
                         const selected = String(c.id) === String(pickedCategoryId);
                         return (
@@ -265,7 +266,7 @@ export default function EditTransaction() {
                                     {renderCategoryIcon(c.icon, { size: 16, color, nameHint: c.name })}
                                 </View>
                                 <Text style={{ color: COLORS.text, flex: 1 }}>{c.name}</Text>
-                                {selected && <Ionicons name="checkmark" size={18} color="#93c5fd" />}
+                                {selected && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
                             </Pressable>
                         );
                     })}

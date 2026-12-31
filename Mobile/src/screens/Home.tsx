@@ -8,13 +8,16 @@ import { View, Text, StyleSheet, FlatList, Image, Pressable, Alert, Platform } f
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal, BottomSheetModalProvider, BottomSheetView, BottomSheetBackdrop } from "@gorhom/bottom-sheet";
 import { useNavigation } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "../context/AuthContext";
 import { useTransactions } from "../context/TransactionsContext";
 import { useCategories } from "../context/CategoriesContext";
 import { useUser } from "../context/UserContext";
 import { deleteTransaction } from "@/features/transactions/api";
+import Button from "../components/shared/Button";
 import EmptyState from "../components/shared/EmptyState";
+import { COLORS } from "../theme/tokens";
 import { renderCategoryIcon } from "../utils/categoryIcons";
 
 type TxType = "entrata" | "spesa";
@@ -39,39 +42,11 @@ function eur(n: number): string {
 const fmtDate = (d: Date | null) =>
     d ? d.toLocaleDateString("it-IT", { day: "2-digit", month: "long", year: "numeric" }) : "—";
 
-function ActionButton({
-    icon,
-    label,
-    onPress,
-    iconSize = 30,
-    iconColor = "#c8ffe2",
-}: {
-    icon: React.ComponentProps<typeof Ionicons>["name"];
-    label: string;
-    onPress: () => void;
-    iconSize?: number;
-    iconColor?: string;
-}) {
-    return (
-        <Pressable
-            onPress={onPress}
-            style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.9 }]}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-        >
-            <Ionicons name={icon} size={iconSize} color={iconColor} style={styles.actionIcon} />
-            <Text style={styles.actionText} numberOfLines={2} ellipsizeMode="tail">
-                {label}
-            </Text>
-        </Pressable>
-    );
-}
-
 function SaldoCard({ value, visible, onToggle }: { value: number; visible: boolean; onToggle: () => void }) {
     return (
         <View style={[styles.cardHalf, styles.centerCard]}>
             <Pressable onPress={onToggle} style={styles.eyeBtn} hitSlop={10}>
-                <Ionicons name={visible ? "eye-outline" : "eye-off-outline"} size={18} color="#c7ffea" />
+                <Ionicons name={visible ? "eye-outline" : "eye-off-outline"} size={18} color={COLORS.primary} />
             </Pressable>
             <Text style={styles.cardTitle}>Saldo</Text>
             <Text style={styles.cardValueCentered}>{visible ? eur(value) : "******"}</Text>
@@ -150,7 +125,7 @@ const TransactionRow = React.memo(function TransactionRow({
 }) {
     const isExpense = item.type === "spesa";
     const sign = isExpense ? "−" : "+";
-    const tintBg = isExpense ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)";
+    const tintBg = isExpense ? COLORS.redSoft : COLORS.greenSoft;
 
     return (
         <Pressable
@@ -161,7 +136,7 @@ const TransactionRow = React.memo(function TransactionRow({
             <View style={[styles.leadIconWrap, { backgroundColor: tintBg }]}>
                 {renderCategoryIcon(item?.category?.icon, {
                     size: 18,
-                    color: isExpense ? "#ef4444" : "#22c55e",
+                    color: isExpense ? COLORS.red : COLORS.green,
                     nameHint: item?.category?.name,
                 })}
             </View>
@@ -204,6 +179,7 @@ export default function HomeScreen() {
     const { items: txs, refresh: refreshTxs, loading: loadingTxs } = useTransactions();
     const { items: cats = [], refresh: refreshCats, loading: loadingCats } = useCategories() as any;
     const navigation = useNavigation<any>();
+    const insets = useSafeAreaInsets();
 
     const [showMoney, setShowMoney] = useState(true);
     const [detail, setDetail] = useState<Transaction | null>(null);
@@ -294,7 +270,7 @@ export default function HomeScreen() {
                     // eslint-disable-next-line @typescript-eslint/no-require-imports
                     source={require("../../assets/images/icon_1024x1024.webp")}
                     style={styles.logo}
-                    accessibilityLabel="Logo Synapsi"
+                    accessibilityLabel="Logo Synapsy"
                 />
                 <Text style={styles.hello} numberOfLines={1} ellipsizeMode="tail">
                     Benvenuto, {user?.name ?? "utente"}!
@@ -302,11 +278,7 @@ export default function HomeScreen() {
                 <Text style={styles.subtitle}>Monitora spese ed entrate e tieni d’occhio il saldo.</Text>
             </View>
 
-            <View style={styles.actionsRow}>
-                <ActionButton icon="add-circle-outline" label="Nuova Transazione" onPress={() => {}} />
-                <ActionButton icon="refresh-circle-outline" label="Nuova Ricorrenza" onPress={() => {}} />
-                <ActionButton icon="albums-outline" label="Nuova Categoria" onPress={() => {}} />
-            </View>
+            <Button title="Nuova Transazione" icon="add-circle-outline" onPress={() => {}} style={styles.newTx} />
 
             <View style={styles.grid2}>
                 <SaldoCard value={saldo} visible={showMoney} onToggle={() => setShowMoney((v) => !v)} />
@@ -322,16 +294,6 @@ export default function HomeScreen() {
                 </View>
             </View>
 
-            <View style={[styles.cardFull, { marginTop: 8, marginBottom: 10 }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Ionicons name="notifications-outline" size={16} color="#c7ffea" />
-                    <Text style={styles.cardTitle}>Prossimo pagamento</Text>
-                </View>
-                <Text style={styles.muted} numberOfLines={3}>
-                    {"\n"}Nessun pagamento in agenda{"\n"}-----TODO
-                </Text>
-            </View>
-
             <Text style={styles.section}>Ultime transazioni</Text>
         </View>
     );
@@ -343,7 +305,7 @@ export default function HomeScreen() {
     return (
         // Il Provider è già in App.tsx: questo isola lo scope dello sheet
         <BottomSheetModalProvider>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: COLORS.bg }}>
                 <FlatList
                     style={styles.list}
                     data={latestList}
@@ -373,7 +335,7 @@ export default function HomeScreen() {
                         borderWidth: 1,
                         borderColor: COLORS.border,
                     }}
-                    handleIndicatorStyle={{ backgroundColor: "#6b7280" }}
+                    handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
                 >
                     <BottomSheetView style={{ padding: 16, gap: 8 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -384,14 +346,14 @@ export default function HomeScreen() {
                                         {
                                             backgroundColor:
                                                 detail?.type === "spesa"
-                                                    ? "rgba(239,68,68,0.15)"
-                                                    : "rgba(34,197,94,0.15)",
+                                                    ? COLORS.redSoft
+                                                    : COLORS.greenSoft,
                                         },
                                     ]}
                                 >
                                     {renderCategoryIcon(detail?.category?.icon, {
                                         size: 18,
-                                        color: detail?.type === "spesa" ? "#ef4444" : "#22c55e",
+                                        color: detail?.type === "spesa" ? COLORS.red : COLORS.green,
                                         nameHint: detail?.category?.name,
                                     })}
                                 </View>
@@ -400,7 +362,7 @@ export default function HomeScreen() {
                                 </Text>
                             </View>
                             <Pressable onPress={closeDetail} style={styles.closeBtn}>
-                                <Ionicons name="close" size={18} color="#e5e7eb" />
+                                <Ionicons name="close" size={18} color={COLORS.text} />
                             </Pressable>
                         </View>
 
@@ -427,21 +389,21 @@ export default function HomeScreen() {
                                 onPress={handleEdit}
                                 style={[
                                     styles.actionSheetBtn,
-                                    { backgroundColor: "rgba(59,130,246,0.12)", borderColor: "rgba(59,130,246,0.35)" },
+                                    { backgroundColor: COLORS.greenSoft, borderColor: COLORS.greenBorder },
                                 ]}
                             >
-                                <Ionicons name="pencil" size={16} color="#93c5fd" />
-                                <Text style={[styles.actionSheetText, { color: "#93c5fd" }]}>Modifica</Text>
+                                <Ionicons name="pencil" size={16} color={COLORS.primary} />
+                                <Text style={[styles.actionSheetText, { color: COLORS.primary }]}>Modifica</Text>
                             </Pressable>
                             <Pressable
                                 onPress={handleDelete}
                                 style={[
                                     styles.actionSheetBtn,
-                                    { backgroundColor: "rgba(239,68,68,0.12)", borderColor: "rgba(239,68,68,0.35)" },
+                                    { backgroundColor: COLORS.redSoft, borderColor: COLORS.redBorder },
                                 ]}
                             >
-                                <Ionicons name="trash" size={16} color="#fca5a5" />
-                                <Text style={[styles.actionSheetText, { color: "#fca5a5" }]}>Elimina</Text>
+                                <Ionicons name="trash" size={16} color={COLORS.red} />
+                                <Text style={[styles.actionSheetText, { color: COLORS.red }]}>Elimina</Text>
                             </Pressable>
                         </View>
                     </BottomSheetView>
@@ -451,51 +413,26 @@ export default function HomeScreen() {
     );
 }
 
-const COLORS = {
-    bg: "#0b1013",
-    card: "#0f1a20",
-    border: "rgba(255,255,255,0.06)",
-    text: "#eaf5ee",
-    muted: "#9fb0a9",
-    green: "#22c55e",
-    red: "#ef4444",
-};
-
 const styles = StyleSheet.create({
     list: { flex: 1, backgroundColor: COLORS.bg },
     containerContent: { padding: 12, flexGrow: 1 },
 
-    header: { alignItems: "center", marginBottom: 8, marginTop: 20 },
+    header: { alignItems: "center", marginBottom: 8, marginTop: 8 },
     logo: { width: 56, height: 56, borderRadius: 12, marginBottom: 6 },
     hello: { fontSize: 18, fontWeight: "800", color: COLORS.text, textAlign: "center" },
     subtitle: { marginTop: 2, color: COLORS.muted, fontSize: 12, textAlign: "center" },
 
-    actionsRow: { flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 },
-    actionBtn: {
-        flex: 1,
-        minWidth: 0,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        minHeight: 72,
-        backgroundColor: "#123327",
-        borderColor: COLORS.border,
-        borderWidth: 1,
-        borderRadius: 12,
-    },
-    actionIcon: { marginBottom: 6 },
-    actionText: { color: "#c8ffe2", fontWeight: "700", fontSize: 12, textAlign: "center", lineHeight: 14 },
+    newTx: { marginTop: 10, marginBottom: 8 },
 
-    grid2: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+    grid2: { flexDirection: "row", gap: 8, marginBottom: 8 },
     cardHalf: {
         backgroundColor: COLORS.card,
         borderColor: COLORS.border,
         borderWidth: 1,
         borderRadius: 12,
         padding: 12,
-        flexBasis: "48%",
-        maxWidth: "48%",
+        flex: 1,
+        minWidth: 0,
         position: "relative",
     },
 
@@ -514,21 +451,13 @@ const styles = StyleSheet.create({
         borderColor: COLORS.border,
         backgroundColor: "rgba(255,255,255,0.06)",
     },
-    cardFull: {
-        backgroundColor: COLORS.card,
-        borderColor: COLORS.border,
-        borderWidth: 1,
-        borderRadius: 12,
-        padding: 12,
-    },
-    cardTitle: { color: COLORS.muted, fontSize: 12, fontWeight: "700", textAlign: "center" },
+    cardTitle: { color: COLORS.primary, fontSize: 13, fontWeight: "700", textAlign: "center" },
     cardValueCentered: { color: COLORS.text, fontSize: 12, fontWeight: "900", marginTop: 6, textAlign: "center" },
     cardValueXS: { color: COLORS.text, fontSize: 14, fontWeight: "800", marginTop: 4, textAlign: "center" },
     splitValue: { color: COLORS.text, fontSize: 20, fontWeight: "900", textAlign: "center" },
-    mutedSmall: { color: COLORS.muted, fontSize: 8, textAlign: "center" },
+    mutedSmall: { color: COLORS.muted, fontSize: 11, textAlign: "center" },
 
     section: { marginTop: 4, marginBottom: 6, color: COLORS.text, fontWeight: "800" },
-    muted: { color: COLORS.muted, marginTop: 4 },
 
     quadWrap: {
         flexDirection: "row",
@@ -570,8 +499,8 @@ const styles = StyleSheet.create({
     rowMeta: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
 
     amountPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, minWidth: 96, alignItems: "flex-end" },
-    amountPillPos: { backgroundColor: "rgba(34,197,94,0.10)", borderWidth: 1, borderColor: "rgba(34,197,94,0.25)" },
-    amountPillNeg: { backgroundColor: "rgba(239,68,68,0.10)", borderWidth: 1, borderColor: "rgba(239,68,68,0.25)" },
+    amountPillPos: { backgroundColor: COLORS.greenSoft, borderWidth: 1, borderColor: COLORS.greenBorder },
+    amountPillNeg: { backgroundColor: COLORS.redSoft, borderWidth: 1, borderColor: COLORS.redBorder },
     amountText: { fontWeight: "900", color: COLORS.text, fontSize: 13 },
 
     pos: { color: COLORS.green },

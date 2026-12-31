@@ -4,10 +4,16 @@ export const tokens = {
     text: '#111111',
     primary: '#4ade80',
   },
+  // Stessa palette di Frontend-nextjs/styles/themes/dark.css (tema predefinito della PWA)
   dark: {
-    background: '#111111',
-    text: '#ffffff',
-    primary: '#4ade80',
+    background: '#16161d', // --c-bg
+    card: '#22242f', // --c-bg-alt
+    text: '#eff3fb', // --c-text
+    muted: '#a9afbc', // --c-text-secondary
+    border: '#3f3f46', // zinc-700, bordo delle card
+    primary: '#3ad9a2', // --c-primary
+    primaryDark: '#26926c', // --c-primary-dark
+    danger: '#ea7175', // --c-danger
   },
   emerald: {
     background: '#022c22',
@@ -19,3 +25,23 @@ export const tokens = {
 export type ThemeName = keyof typeof tokens;
 
 export const useThemeTokens = (mode: ThemeName = 'light') => tokens[mode];
+
+// Colori usati dalle schermate: l'app è solo scura
+const { background, card, text, muted, border, primary, primaryDark, danger } = tokens.dark;
+
+export const COLORS = {
+  bg: background,
+  card,
+  border,
+  text,
+  muted,
+  primary,
+  primaryDark,
+  onPrimary: background,
+  green: primary,
+  red: danger,
+  greenSoft: 'rgba(58,217,162,0.14)',
+  greenBorder: 'rgba(58,217,162,0.35)',
+  redSoft: 'rgba(234,113,117,0.14)',
+  redBorder: 'rgba(234,113,117,0.35)',
+};

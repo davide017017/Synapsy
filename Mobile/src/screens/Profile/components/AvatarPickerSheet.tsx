@@ -24,7 +24,7 @@ const AvatarPickerSheet = forwardRef<BottomSheetModal>((props, ref) => {
                 borderWidth: 1,
                 borderColor: COLORS.border,
             }}
-            handleIndicatorStyle={{ backgroundColor: '#6b7280' }}
+            handleIndicatorStyle={{ backgroundColor: COLORS.muted }}
         >
             <BottomSheetView style={{ padding: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
                 {AVATARS.map((name) => (
@@ -36,7 +36,7 @@ const AvatarPickerSheet = forwardRef<BottomSheetModal>((props, ref) => {
                         }}
                         style={{ padding: 8 }}
                     >
-                        <Ionicons name={name as any} size={40} color="#eaf5ee" />
+                        <Ionicons name={name as any} size={40} color={COLORS.text} />
                     </Pressable>
                 ))}
             </BottomSheetView>

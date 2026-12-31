@@ -13,14 +13,14 @@ interface Props {
 export default function Header({ label, onPrev, onNext, onToday }: Props) {
     return (
         <View style={styles.header}>
-            <Pressable onPress={onPrev} style={styles.headerBtn}>
+            <Pressable onPress={onPrev} style={styles.headerBtn} accessibilityLabel="Mese precedente">
                 <Ionicons name="chevron-back" size={20} color={COLORS.text} />
             </Pressable>
             <Text style={styles.monthLabel}>{label}</Text>
-            <Pressable onPress={onNext} style={styles.headerBtn}>
+            <Pressable onPress={onNext} style={styles.headerBtn} accessibilityLabel="Mese successivo">
                 <Ionicons name="chevron-forward" size={20} color={COLORS.text} />
             </Pressable>
-            <Pressable onPress={onToday} style={[styles.headerBtn, { marginLeft: 8 }]}> 
+            <Pressable onPress={onToday} style={styles.headerBtn}>
                 <Text style={{ color: COLORS.muted, fontSize: 12 }}>Oggi</Text>
             </Pressable>
         </View>
